@@ -1,0 +1,38 @@
+PHANTOM ORDER – STREAM-OVERLAY
+==============================
+
+Was im Ordner liegt
+- steuerung.html   Hier verwaltest du Sponsoren, Facecam, Screens und Twitch-Panels.
+- facecam.html     Rahmen für deine Kamera. OBS-Browserquelle, Größe wie deine Kamera im Bild (z. B. 640 x 360).
+- sponsoren.html   Sponsoren-Einblendung. OBS-Browserquelle, 640 x 200.
+- starting.html    Screen vor dem Stream, mit Countdown. OBS-Browserquelle, 1920 x 1080.
+- pause.html       Pausen-Screen, mit Countdown. OBS-Browserquelle, 1920 x 1080.
+- offline.html     Offline-Screen mit dem nächsten Stream. OBS-Browserquelle, 1920 x 1080.
+- twitch-panels    Fertige Panels für deine Twitch-Kanalseite (640 x 200, Twitch zeigt sie mit 320 x 100).
+                   Das Hochkant-Panel mit bis zu drei Personen erstellst du in der Steuerung.
+- daten.js         Deine Einstellungen, Sponsoren und Fotos. Die Steuerung legt diese Datei an.
+                   Sie bleibt immer auf deinem PC und wird von Updates nie angefasst.
+
+Automatische Updates
+Neue Versionen kommen von GitHub (github.com/Halodri99/phantom-order-overlay):
+- Jede Seite schaut beim Start nach, ob es eine neuere Fassung gibt, und nimmt dann diese.
+- Laufende Overlays in OBS laden sich spätestens nach 20 Minuten selbst neu.
+- Ist die Steuerung mit dem Ordner verbunden, legt sie neue Dateien auch in diesen Ordner.
+Ohne Internet läuft einfach die Version auf dem PC weiter.
+
+Update von einer älteren Version (einmalig von Hand)
+Entpack das ZIP in deinen bisherigen Overlay-Ordner und lass die Dateien ersetzen.
+Im ZIP steckt keine daten.js, deine Sponsoren und Einstellungen bleiben also erhalten.
+Ab dieser Version kommen alle weiteren Updates von selbst.
+
+Neu einrichten
+1. ZIP entpacken und den Ordner an einen festen Platz legen, zum Beispiel unter Dokumente.
+2. In OBS für jede Datei oben eine Browserquelle anlegen: "Lokale Datei" anhaken, die Datei wählen
+   und die Größe wie oben eintragen. Den Facecam-Rahmen genau über die Kamera legen.
+   Für Starting, Pause und Offline am besten je eine eigene Szene.
+3. steuerung.html in Chrome oder Edge öffnen und oben auf "Overlay-Ordner verbinden" klicken.
+   Ab dann ist jede Änderung nach etwa zwei Sekunden im Stream.
+
+Eine ausführliche Anleitung steht in der Steuerung im Reiter "Einrichtung".
+
+Schrift: Roboto, SIL Open Font License 1.1 (siehe lizenzen/Roboto-OFL.txt).

@@ -1,0 +1,27 @@
+{
+ "version": "3.0.0",
+ "dateien": [
+  "LIES-MICH.txt",
+  "facecam.html",
+  "offline.html",
+  "pause.html",
+  "sponsoren.html",
+  "starting.html",
+  "steuerung.html",
+  "version.js",
+  "lizenzen/Roboto-OFL.txt",
+  "twitch-panels/01-ueber-uns.png",
+  "twitch-panels/02-team.png",
+  "twitch-panels/03-streamplan.png",
+  "twitch-panels/04-matches.png",
+  "twitch-panels/05-discord.png",
+  "twitch-panels/06-socials.png",
+  "twitch-panels/07-sponsoren.png",
+  "twitch-panels/08-regeln.png",
+  "twitch-panels/09-befehle.png",
+  "twitch-panels/10-setup.png",
+  "twitch-panels/11-unterstuetzen.png",
+  "twitch-panels/12-merch.png",
+  "twitch-panels/13-kontakt.png"
+ ]
+}

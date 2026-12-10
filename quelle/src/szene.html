@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>/*@LADER@*/</script>
+<title>Phantom Order – @@SZENE_NAME@@</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*@FONTFACE@*/
+:root { --orange: #F35C00; --glut: #CC4700; --licht: #FFF3E6; --schrift: "PO Condensed", "Bahnschrift", "Arial Narrow", sans-serif; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+body { background: linear-gradient(118deg, var(--orange) 0%, var(--glut) 100%); }
+body:not(.bereit) #buehne { visibility: hidden; }
+
+/* Lichtstreifen, der ab und zu hinter dem Inhalt durchzieht */
+#schimmer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#schimmer i {
+  position: absolute; top: -30%; bottom: -30%; left: 0; width: 38%;
+  background: linear-gradient(90deg, rgba(255, 232, 214, 0) 0%, rgba(255, 232, 214, 0.22) 50%, rgba(255, 232, 214, 0) 100%);
+  transform: translateX(-120%) skewX(-18deg);
+}
+
+#buehne { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#schnitte { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#schnitte path { fill: #000; }
+
+#block { position: absolute; left: 150px; top: 0; width: 900px; height: 960px; display: flex; flex-direction: column; justify-content: center; }
+#titel { margin: 0; font: 800 200px/0.92 var(--schrift); color: #000; text-transform: uppercase; letter-spacing: 0.005em; }
+#linie {
+  width: 620px; height: 14px; margin-top: 38px; background: #000;
+  clip-path: polygon(0 0, calc(100% - 72px) 0, 100% 50%, calc(100% - 72px) 100%, 0 100%);
+  transform-origin: 0 50%;
+}
+#text { margin: 34px 0 0; max-width: 900px; font: 600 52px/1.2 var(--schrift); color: #000; }
+#text:empty { display: none; }
+#platte-huelle { align-self: flex-start; margin-top: 64px; max-width: 900px; }
+#platte-huelle[hidden] { display: none; }
+#platte {
+  padding: 30px 52px 34px 48px; background: #000; color: var(--orange);
+  clip-path: polygon(26px 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%, 0 26px);
+}
+#platte-label { display: block; font: 600 34px/1 var(--schrift); letter-spacing: 0.14em; text-transform: uppercase; }
+#platte-label:empty { display: none; }
+#platte-wert {
+  display: block; margin-top: 16px;
+  font: 800 160px/0.9 var(--schrift); font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+  text-transform: uppercase; white-space: nowrap;
+}
+#platte-label:empty + #platte-wert { margin-top: 0; }
+#platte-wert.text { font-size: 96px; line-height: 1; }
+#platte-wert span { display: inline-block; }
+
+#phantom { position: absolute; right: 120px; top: 110px; height: 700px; }
+#phantom svg { display: block; height: 100%; width: auto; overflow: visible; }
+#phantom .koerper, #phantom .auge { fill: #000; }
+.auge, .glut { transform-box: fill-box; transform-origin: center; }
+.glut { fill: var(--licht); opacity: 0; }
+body.wach #phantom .auge { fill: var(--licht); }
+body.wach #phantom .glut { opacity: 0.9; }
+body.schlaeft #phantom .auge, body.schlaeft #phantom .glut { transform: scaleY(0.1); }
+
+#fuss {
+  position: absolute; left: 0; bottom: 0; width: 1920px; height: 120px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 22px; padding: 0 84px 0 96px;
+  background: #000; clip-path: polygon(70px 0, 100% 0, 100% 100%, 0 100%, 0 70px);
+}
+#fuss .emblem { height: 64px; width: auto; display: block; flex: none; }
+#fuss path { fill: var(--orange); }
+#fuss-text { flex: 1 1 auto; min-width: 0; font: 600 44px/1 var(--schrift); color: var(--orange); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fuss .wortmarke { height: 52px; width: auto; display: block; margin-left: auto; flex: none; }
+</style>
+</head>
+<body>
+<div id="schimmer" aria-hidden="true"><i></i></div>
+<div id="buehne">
+  <svg id="schnitte" viewBox="0 0 1920 1080" aria-hidden="true">
+    <path d="M1310 0H1520L1180 960H970Z" opacity="0.06"/>
+    <path d="M1610 0H1700L1360 960H1270Z" opacity="0.05"/>
+  </svg>
+  <div id="block">
+    <h1 id="titel"></h1>
+    <div id="linie" aria-hidden="true"></div>
+    <p id="text"></p>
+    <div id="platte-huelle" hidden>
+      <div id="platte" role="timer" aria-live="off"><span id="platte-label"></span><span id="platte-wert"></span></div>
+    </div>
+  </div>
+  <div id="phantom" aria-hidden="true">
+    <svg class="emblem" viewBox="@@EMBLEM_VIEWBOX@@">
+      <defs><filter id="augen-weich" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="55"/></filter></defs>
+      <path class="koerper" d="@@EMBLEM_BODY@@"/>
+      <path class="glut" filter="url(#augen-weich)" d="@@EYE_L@@"/>
+      <path class="glut" filter="url(#augen-weich)" d="@@EYE_R@@"/>
+      <path class="auge" d="@@EYE_L@@"/>
+      <path class="auge" d="@@EYE_R@@"/>
+    </svg>
+  </div>
+  <div id="fuss">
+    <svg class="emblem" viewBox="@@EMBLEM_VIEWBOX@@" aria-hidden="true"><path d="@@EMBLEM_BODY@@"/><path d="@@EYE_L@@"/><path d="@@EYE_R@@"/></svg>
+    <span id="fuss-text"></span>
+    <svg class="wortmarke" viewBox="@@WORD_VIEWBOX@@" role="img" aria-label="Phantom Order"><path fill-rule="evenodd" d="@@WORDMARK@@"/></svg>
+  </div>
+</div>
+
+<script>
+/*@GEMEINSAM@*/
+poStart(() => {
+  'use strict';
+  const SZENE = '@@SZENE@@';
+  const STANDARD = {
+    start: { titel: 'Gleich geht’s los', text: 'Der Stream startet in Kürze.' },
+    pause: { titel: 'Pause', text: 'Wir sind gleich zurück.' },
+    offline: { titel: 'Offline', text: 'Danke fürs Zuschauen!' }
+  }[SZENE];
+  const $ = (id) => document.getElementById(id);
+  const buehne = $('buehne'), titel = $('titel'), linie = $('linie'), text = $('text');
+  const huelle = $('platte-huelle'), label = $('platte-label'), wert = $('platte-wert');
+  const phantom = $('phantom'), fuss = $('fuss'), fussText = $('fuss-text');
+  const band = document.querySelector('#schimmer i');
+  const augen = [...document.querySelectorAll('#phantom .auge')];
+  const glut = [...document.querySelectorAll('#phantom .glut')];
+  const B = 1920, H = 1080;
+  const sanft = 'cubic-bezier(.2,.8,.2,1)';
+
+  function skalieren() {
+    const s = Math.min(innerWidth / B, innerHeight / H) || 1;
+    buehne.style.transform = `translate(${(innerWidth - B * s) / 2}px, ${(innerHeight - H * s) / 2}px) scale(${s})`;
+  }
+  addEventListener('resize', skalieren);
+  skalieren();
+
+  function titelAnpassen() {
+    let g = 210;
+    for (; g > 96; g -= 6) {
+      titel.style.fontSize = g + 'px';
+      if (titel.scrollWidth <= 902 && titel.offsetHeight <= g * 0.92 * 2 + 6) break;
+    }
+  }
+
+  function wertAnpassen() {
+    if (!wert.classList.contains('text')) { wert.style.fontSize = ''; return; }
+    let g = 96;
+    for (; g > 44; g -= 4) {
+      wert.style.fontSize = g + 'px';
+      if (wert.scrollWidth <= 800) break;
+    }
+  }
+
+  let wertText = null, wertIstText = null;
+  function wertSetzen(t, istText) {
+    if (t === wertText && istText === wertIstText) return;
+    const alt = wertText || '';
+    wert.classList.toggle('text', istText);
+    if (istText) {
+      wert.textContent = t;
+    } else if (wertIstText !== false || alt.length !== t.length) {
+      wert.textContent = '';
+      for (const ch of t) { const s = document.createElement('span'); s.textContent = ch; wert.appendChild(s); }
+    } else {
+      const spans = wert.children;
+      for (let i = 0; i < t.length; i++) {
+        if (t[i] === alt[i]) continue;
+        spans[i].textContent = t[i];
+        spans[i].animate([{ transform: 'translateY(-30%)', opacity: 0.15 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: sanft });
+      }
+    }
+    wertText = t;
+    wertIstText = istText;
+    wertAnpassen();
+  }
+
+  let platteSichtbar = false;
+  function platteZeigen(an) {
+    if (an === platteSichtbar) return;
+    platteSichtbar = an;
+    if (!document.body.classList.contains('bereit')) { huelle.hidden = !an; return; }
+    if (an) {
+      huelle.hidden = false;
+      huelle.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 560, easing: sanft });
+    } else {
+      const a = huelle.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 380, easing: 'cubic-bezier(.6,0,.8,.2)', fill: 'forwards' });
+      a.finished.then(() => { if (!platteSichtbar) huelle.hidden = true; a.cancel(); }).catch(() => {});
+    }
+  }
+
+  function wachSetzen(an) {
+    if (document.body.classList.contains('wach') === an) return;
+    document.body.classList.toggle('wach', an);
+    if (an) for (const g of glut) g.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0.9 }], { duration: 900, easing: 'ease-out' });
+  }
+
+  const zweistellig = (n) => String(n).padStart(2, '0');
+  function zeit(ms) {
+    const s = Math.ceil(ms / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sek = s % 60;
+    return h ? `${h}:${zweistellig(m)}:${zweistellig(sek)}` : `${zweistellig(m)}:${zweistellig(sek)}`;
+  }
+
+  let ziel = 0, naechster = '';
+  function tick() {
+    if (SZENE === 'offline') {
+      if (naechster) { label.textContent = 'Nächster Stream'; wertSetzen(naechster, true); platteZeigen(true); }
+      else platteZeigen(false);
+      return;
+    }
+    if (!ziel) { platteZeigen(false); wachSetzen(false); return; }
+    const rest = ziel - Date.now();
+    if (rest > 0) {
+      label.textContent = SZENE === 'start' ? 'Start in' : 'Zurück in';
+      wertSetzen(zeit(rest), false);
+      wachSetzen(false);
+    } else {
+      label.textContent = '';
+      wertSetzen('Jeden Moment', true);
+      if (SZENE === 'start') wachSetzen(true);
+    }
+    platteZeigen(true);
+  }
+
+  function augenAufmachen() {
+    const kf = [{ transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)', offset: 0.16 }, { transform: 'scaleY(1)', offset: 0.84 }, { transform: 'scaleY(0.1)' }];
+    for (const a of [...augen, ...glut]) a.animate(kf, { duration: 2200, easing: 'ease-in-out' });
+    augenGlut(augen, glut, 200);
+  }
+
+  function intro() {
+    document.body.classList.add('bereit');
+    titelAnpassen();
+    fuss.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 650, delay: 60, easing: sanft, fill: 'backwards' });
+    phantom.animate([{ opacity: 0, transform: 'translateY(40px) scale(0.97)' }, { opacity: 1, transform: 'none' }], { duration: 1000, delay: 120, easing: sanft, fill: 'backwards' });
+    titel.animate([{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: 220, easing: sanft, fill: 'backwards' });
+    linie.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 640, delay: 520, easing: sanft, fill: 'backwards' });
+    text.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 680, easing: sanft, fill: 'backwards' });
+    if (!huelle.hidden) huelle.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 560, delay: 820, easing: sanft, fill: 'backwards' });
+    if (SZENE === 'offline') setTimeout(augenAufmachen, 1200);
+    else if (!document.body.classList.contains('wach')) augenGlut(augen, glut, 1100);
+  }
+
+  function schimmer() {
+    band.animate([{ transform: 'translateX(-120%) skewX(-18deg)' }, { transform: 'translateX(290%) skewX(-18deg)' }], { duration: 2800, easing: 'cubic-bezier(.45,0,.55,1)' });
+    if (SZENE !== 'offline' && !document.body.classList.contains('wach')) setTimeout(() => augenGlut(augen, glut, 0), 2800 * 0.6);
+  }
+  (function planeSchimmer() { setTimeout(() => { schimmer(); planeSchimmer(); }, 9000 + Math.random() * 5000); })();
+  (function planeAugen() {
+    setTimeout(() => {
+      if (SZENE === 'offline') augenAufmachen();
+      else blinzeln([...augen, ...glut], Math.random() < 0.25);
+      planeAugen();
+    }, SZENE === 'offline' ? 15000 + Math.random() * 9000 : 5500 + Math.random() * 5000);
+  })();
+
+  addEventListener('obsSourceVisibleChanged', (e) => { if (e.detail && e.detail.visible) intro(); });
+  PO.onIntro = intro;
+  window.PO_SZENE = { intro, schimmer };
+
+  let ersteDaten = true;
+  PO.start((d) => {
+    const s = (d && d.szenen) || {};
+    const sz = s[SZENE] || {};
+    const t = String(sz.titel || '').trim() || STANDARD.titel;
+    const u = String(sz.text == null ? STANDARD.text : sz.text).trim();
+    if (titel.textContent !== t) {
+      titel.textContent = t;
+      titelAnpassen();
+      if (!ersteDaten) titel.animate([{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: sanft });
+    }
+    if (text.textContent !== u) text.textContent = u;
+    fussText.textContent = String(s.fusszeile || '').trim();
+    ziel = Number(sz.ziel) || 0;
+    naechster = String(sz.naechster || '').trim();
+    tick();
+    ersteDaten = false;
+  });
+
+  if (SZENE === 'offline') document.body.classList.add('schlaeft');
+  titel.textContent = STANDARD.titel;
+  text.textContent = STANDARD.text;
+  setInterval(tick, 200);
+  document.fonts.ready.then(() => requestAnimationFrame(() => { tick(); intro(); }));
+});
+</script>
+</body>
+</html>

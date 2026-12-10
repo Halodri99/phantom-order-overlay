@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>/*@LADER@*/</script>
+<title>Phantom Order – Sponsoren</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*@FONTFACE@*/
+:root { --orange: #F35C00; --glut: #CC4700; --licht: #FFF3E6; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+#buehne { position: absolute; left: 0; top: 0; width: 640px; height: 200px; transform-origin: 0 0; }
+#karte { position: absolute; inset: 0; }
+#karte[hidden] { display: none; }
+
+#reiter {
+  position: absolute; left: 0; top: 0; height: 36px;
+  display: flex; align-items: center; gap: 9px;
+  padding: 0 40px 0 12px;
+  background: #000;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 100%, 0 100%);
+}
+#reiter .emblem { height: 26px; width: auto; display: block; overflow: visible; }
+#reiter .koerper, #reiter .auge { fill: var(--orange); }
+.auge, .glut { transform-box: fill-box; transform-origin: center; }
+.glut { fill: var(--licht); opacity: 0; }
+#ueberschrift {
+  font: 800 20px/1 "PO Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  letter-spacing: 0.07em; color: var(--orange); text-transform: uppercase; white-space: nowrap;
+  padding-top: 1px;
+}
+
+#platte {
+  position: absolute; left: 0; top: 36px; width: 640px; height: 164px;
+  background: linear-gradient(112deg, var(--orange) 0%, var(--glut) 100%);
+  clip-path: polygon(0 0, 610px 0, 640px 30px, 640px 164px, 30px 164px, 0 134px);
+  overflow: hidden;
+}
+#inhalt {
+  position: absolute; left: 18px; top: 16px; right: 24px; height: 116px;
+  display: flex; align-items: center; gap: 22px;
+}
+#kachel {
+  flex: 0 0 250px; height: 116px;
+  display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%, 0 16px);
+}
+#kachel[hidden] { display: none; }
+#kachel.hg-weiss { background: #fff; }
+#kachel.hg-schwarz { background: #000; }
+#kachel.hg-ohne { background: transparent; }
+#kachel img { display: block; max-width: calc(100% - 32px); max-height: calc(100% - 26px); object-fit: contain; }
+#inhalt.nur-logo #kachel { flex: 1 1 auto; }
+#texte { flex: 1 1 auto; min-width: 0; }
+#texte[hidden] { display: none; }
+#name {
+  font: 800 44px/1.02 "PO Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  color: #000; text-transform: uppercase; letter-spacing: 0.005em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#zusatz {
+  margin-top: 8px;
+  font: 600 22px/1.15 "PO Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  color: #000;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#zusatz:empty, #name:empty { display: none; }
+
+#segmente { position: absolute; left: 46px; right: 46px; bottom: 13px; height: 5px; display: flex; gap: 6px; z-index: 2; }
+#segmente[hidden] { display: none; }
+.segment { flex: 1; position: relative; background: rgba(0, 0, 0, 0.24); overflow: hidden; }
+.segment i { position: absolute; inset: 0; background: #000; transform-origin: 0 50%; transform: scaleX(0); }
+
+#wischer {
+  position: absolute; top: -12px; bottom: -12px; left: -25%; width: 150%;
+  background: #000;
+  border-left: 5px solid #FFB27A; border-right: 5px solid #FFB27A;
+  transform: translateX(-92%) skewX(-16deg);
+  z-index: 1;
+}
+</style>
+</head>
+<body>
+<div id="buehne">
+  <div id="karte" hidden>
+    <div id="reiter">
+      <svg class="emblem" viewBox="@@EMBLEM_VIEWBOX@@" aria-hidden="true">
+        <defs><filter id="augen-weich" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="55"/></filter></defs>
+        <path class="koerper" d="@@EMBLEM_BODY@@"/>
+        <path class="glut" filter="url(#augen-weich)" d="@@EYE_L@@"/>
+        <path class="glut" filter="url(#augen-weich)" d="@@EYE_R@@"/>
+        <path class="auge" d="@@EYE_L@@"/>
+        <path class="auge" d="@@EYE_R@@"/>
+      </svg>
+      <span id="ueberschrift">Sponsoren</span>
+    </div>
+    <div id="platte">
+      <div id="inhalt">
+        <div id="kachel" class="hg-weiss"><img id="logo" alt=""></div>
+        <div id="texte"><div id="name"></div><div id="zusatz"></div></div>
+      </div>
+      <div id="wischer"></div>
+      <div id="segmente" hidden></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/*@GEMEINSAM@*/
+poStart(() => {
+  'use strict';
+  const B = 640, H = 200;
+  const $ = (id) => document.getElementById(id);
+  const buehne = $('buehne'), karte = $('karte'), ueberschrift = $('ueberschrift');
+  const inhalt = $('inhalt'), kachel = $('kachel'), logo = $('logo'), texte = $('texte');
+  const nameEl = $('name'), zusatzEl = $('zusatz'), wischer = $('wischer'), segmenteEl = $('segmente');
+  const augen = [...document.querySelectorAll('#reiter .auge')];
+  const glut = [...document.querySelectorAll('#reiter .glut')];
+  const ORANGE = '#F35C00';
+
+  function skalieren() {
+    const s = Math.min(innerWidth / B, innerHeight / H) || 1;
+    buehne.style.transform = `translate(${(innerWidth - B * s) / 2}px, ${(innerHeight - H * s) / 2}px) scale(${s})`;
+  }
+  addEventListener('resize', skalieren);
+  skalieren();
+
+  let D = null;
+  function norm(d) {
+    const sp = Object.assign({ aktiv: true, ueberschrift: 'Sponsoren', modus: 'dauerhaft', sekunden: 8, minuten: 10, anker: 0, befehl: null, liste: [] }, (d && d.sponsoren) || {});
+    sp.sekunden = Math.min(120, Math.max(3, Number(sp.sekunden) || 8));
+    sp.minuten = Math.min(240, Math.max(1, Number(sp.minuten) || 10));
+    sp.anker = Number(sp.anker) || 0;
+    sp.liste = Array.isArray(sp.liste) ? sp.liste.filter((s) => s && s.id) : [];
+    return sp;
+  }
+
+  function zustand(jetzt) {
+    if (!D || !D.aktiv) return { sichtbar: false };
+    const liste = D.liste.filter((s) => s.aktiv !== false);
+    const dauer = D.sekunden * 1000;
+    const b = D.befehl;
+    if (b && b.typ === 'zeigen' && jetzt >= b.zeit && jetzt - b.zeit < dauer) {
+      const s = D.liste.find((x) => x.id === b.id);
+      if (s) return { sichtbar: true, sponsor: s, index: 0, anzahl: 1, fortschritt: (jetzt - b.zeit) / dauer, einzeln: true };
+    }
+    if (!liste.length) return { sichtbar: false };
+    if (D.modus === 'intervall') {
+      const iv = D.minuten * 60000;
+      const seit = jetzt - D.anker;
+      if (seit < 0) return { sichtbar: false };
+      const pos = seit % iv;
+      if (pos >= liste.length * dauer) return { sichtbar: false };
+      const i = Math.floor(pos / dauer);
+      return { sichtbar: true, sponsor: liste[i], index: i, anzahl: liste.length, fortschritt: (pos % dauer) / dauer };
+    }
+    const zyklus = liste.length * dauer;
+    const pos = (((jetzt - D.anker) % zyklus) + zyklus) % zyklus;
+    const i = Math.floor(pos / dauer);
+    return { sichtbar: true, sponsor: liste[i], index: i, anzahl: liste.length, fortschritt: (pos % dauer) / dauer };
+  }
+
+  const sig = (s) => [s.id, s.name || '', s.text || '', s.hintergrund || '', (s.logo || '').length, (s.logo || '').slice(-40)].join('|');
+
+  const bilder = new Map();
+  function bildBereit(s) {
+    if (!s.logo) return Promise.resolve();
+    let p = bilder.get(s.logo);
+    if (!p) {
+      const img = new Image();
+      img.src = s.logo;
+      p = img.decode().catch(() => {});
+      bilder.set(s.logo, p);
+    }
+    return p;
+  }
+  function bilderPflegen() {
+    const aktuell = new Set(D.liste.map((s) => s.logo).filter(Boolean));
+    for (const k of [...bilder.keys()]) if (!aktuell.has(k)) bilder.delete(k);
+    for (const s of D.liste) if (s.aktiv !== false) bildBereit(s);
+  }
+
+  // Misst den Namen ausserhalb der skalierten Buehne, damit auch Bruchteile eines Pixels zaehlen
+  const mess = document.createElement('span');
+  mess.setAttribute('aria-hidden', 'true');
+  mess.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;' +
+    'font:800 44px/1 "PO Condensed","Bahnschrift","Arial Narrow",sans-serif;letter-spacing:.005em;text-transform:uppercase';
+  document.body.appendChild(mess);
+
+  function nameAnpassen() {
+    const max = nameEl.clientWidth;
+    let groesse = kachel.hidden ? 54 : 44;
+    if (max > 0) {
+      mess.textContent = nameEl.textContent;
+      for (; groesse > 24; groesse -= 2) {
+        mess.style.fontSize = groesse + 'px';
+        if (mess.getBoundingClientRect().width <= max - 2) break;
+      }
+    }
+    nameEl.style.fontSize = groesse + 'px';
+  }
+
+  function inhaltSetzen(s) {
+    const name = String(s.name || '').trim();
+    const text = String(s.text || '').trim();
+    const hg = ['weiss', 'schwarz', 'ohne'].includes(s.hintergrund) ? s.hintergrund : 'weiss';
+    kachel.className = 'hg-' + hg;
+    if (s.logo) { logo.src = s.logo; kachel.hidden = false; }
+    else { logo.removeAttribute('src'); kachel.hidden = true; }
+    nameEl.textContent = name;
+    zusatzEl.textContent = text;
+    texte.hidden = !name && !text;
+    inhalt.classList.toggle('nur-logo', !name && !text);
+    if (!s.logo && !name && !text) nameEl.textContent = 'Sponsor';
+    texte.hidden = texte.hidden && !!s.logo;
+    nameAnpassen();
+  }
+
+  function texteEin(verzoegerung) {
+    const kf = [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }];
+    nameEl.animate(kf, { duration: 300, delay: verzoegerung, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    zusatzEl.animate(kf, { duration: 300, delay: verzoegerung + 80, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  }
+
+  let phase = 'weg';      // weg | rein | da | raus
+  let gezeigt = null;     // Signatur des sichtbaren (oder gerade kommenden) Sponsors
+  let wischt = false;
+
+  function einblenden(z) {
+    phase = 'rein';
+    karte.hidden = false;
+    inhaltSetzen(z.sponsor);
+    gezeigt = sig(z.sponsor);
+    const a = karte.animate([
+      { clipPath: 'polygon(0px 0px, 0px 0px, -200px 200px, -200px 200px)' },
+      { clipPath: 'polygon(0px 0px, 860px 0px, 660px 200px, -200px 200px)' }
+    ], { duration: 640, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    $('reiter').animate([{ transform: 'translateY(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, delay: 120, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    texteEin(300);
+    augenGlut(augen, glut, 420, ORANGE);
+    a.finished.then(() => { if (phase === 'rein') phase = 'da'; }).catch(() => {});
+  }
+
+  function ausblenden() {
+    phase = 'raus';
+    const a = karte.animate([
+      { clipPath: 'polygon(0px 0px, 860px 0px, 660px 200px, -200px 200px)' },
+      { clipPath: 'polygon(860px 0px, 860px 0px, 660px 200px, 660px 200px)' }
+    ], { duration: 540, easing: 'cubic-bezier(.6,0,.8,.2)', fill: 'forwards' });
+    a.finished.then(() => {
+      if (phase === 'raus') { phase = 'weg'; karte.hidden = true; gezeigt = null; }
+      a.cancel();
+    }).catch(() => {});
+  }
+
+  async function wechseln(s) {
+    wischt = true;
+    gezeigt = sig(s);
+    await bildBereit(s);
+    await wischer.animate([{ transform: 'translateX(-92%) skewX(-16deg)' }, { transform: 'translateX(0) skewX(-16deg)' }],
+      { duration: 340, easing: 'cubic-bezier(.4,0,.8,.5)', fill: 'forwards' }).finished.catch(() => {});
+    inhaltSetzen(s);
+    const raus = wischer.animate([{ transform: 'translateX(0) skewX(-16deg)' }, { transform: 'translateX(92%) skewX(-16deg)' }],
+      { duration: 440, easing: 'cubic-bezier(.2,.5,.3,1)' });
+    wischer.getAnimations().forEach((x) => { if (x !== raus) x.cancel(); });
+    texteEin(90);
+    await raus.finished.catch(() => {});
+    wischt = false;
+  }
+
+  let segAnzahl = -1;
+  function segmente(z) {
+    const n = z.einzeln ? 1 : z.anzahl;
+    if (n !== segAnzahl) {
+      segmenteEl.textContent = '';
+      for (let i = 0; i < n; i++) {
+        const s = document.createElement('div');
+        s.className = 'segment';
+        s.appendChild(document.createElement('i'));
+        segmenteEl.appendChild(s);
+      }
+      segAnzahl = n;
+    }
+    segmenteEl.hidden = n < 2 && !z.einzeln;
+    const kinder = segmenteEl.children;
+    for (let i = 0; i < kinder.length; i++) {
+      const f = z.einzeln ? z.fortschritt : i < z.index ? 1 : i === z.index ? z.fortschritt : 0;
+      kinder[i].firstChild.style.transform = `scaleX(${Math.min(1, Math.max(0, f))})`;
+    }
+  }
+
+  function tick() {
+    const z = zustand(Date.now());
+    if (z.sichtbar) {
+      if (phase === 'weg') einblenden(z);
+      else if ((phase === 'da' || phase === 'rein') && !wischt && sig(z.sponsor) !== gezeigt) wechseln(z.sponsor);
+      if (phase !== 'raus') segmente(z);
+    } else if (phase === 'da' || phase === 'rein') {
+      ausblenden();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  (function planeBlinzeln() {
+    setTimeout(() => { if (phase === 'da') blinzeln([...augen, ...glut], Math.random() < 0.25); planeBlinzeln(); }, 6000 + Math.random() * 7000);
+  })();
+
+  addEventListener('obsSourceVisibleChanged', (e) => {
+    if (e.detail && e.detail.visible && phase !== 'weg') {
+      karte.getAnimations().forEach((a) => a.cancel());
+      phase = 'weg';
+      karte.hidden = true;
+      gezeigt = null;
+    }
+  });
+
+  PO.start((d) => {
+    D = norm(d);
+    ueberschrift.textContent = String(D.ueberschrift || '').trim() || 'Sponsoren';
+    bilderPflegen();
+  });
+
+  document.fonts.ready.then(() => requestAnimationFrame(tick));
+});
+</script>
+</body>
+</html>

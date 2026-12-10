@@ -1,0 +1,37 @@
+# Phantom Order – Stream-Overlay
+
+Overlays, Screens und Twitch-Panels für die Streams von Phantom Order. Alles läuft als lokale Dateien in OBS und wird über `steuerung.html` bedient. Neue Versionen kommen automatisch aus diesem Repo auf alle PCs.
+
+## Inhalt des Ordners `overlay/`
+
+| Datei | Wofür | Größe der OBS-Browserquelle |
+|---|---|---|
+| `steuerung.html` | Sponsoren, Facecam, Screens und Twitch-Panels verwalten | wird in Chrome oder Edge geöffnet |
+| `facecam.html` | Rahmen für die Kamera | Größe der Kamera im Bild, z. B. 640 × 360 |
+| `sponsoren.html` | Sponsoren-Einblendung | 640 × 200 |
+| `starting.html` | Screen vor dem Stream mit Countdown | 1920 × 1080 |
+| `pause.html` | Pausen-Screen mit Countdown | 1920 × 1080 |
+| `offline.html` | Offline-Screen mit dem nächsten Stream | 1920 × 1080 |
+| `twitch-panels/` | 13 fertige Panels für die Twitch-Kanalseite | – |
+
+## Auf einem neuen PC einrichten
+
+1. Oben auf **Code → Download ZIP** klicken, entpacken und den Ordner `overlay` an einen festen Platz legen, zum Beispiel unter Dokumente. Umbenennen geht, etwa in `Phantom-Order-Overlay`.
+2. In OBS für jede Datei eine Browserquelle anlegen: „Lokale Datei“ anhaken, Datei wählen, Größe wie in der Tabelle.
+3. `steuerung.html` in Chrome oder Edge öffnen und oben auf „Overlay-Ordner verbinden“ klicken.
+
+Ab dann kommen alle Updates von selbst.
+
+## So funktionieren die Updates
+
+- Jede Seite liest beim Start `overlay/version.js` aus diesem Repo. Ist die Version höher als ihre eigene, lädt sie ihre neue Fassung von hier und nutzt diese.
+- Laufende Overlays schauen alle 20 Minuten nach und laden sich bei einer neuen Version selbst neu.
+- Ist die Steuerung mit dem Overlay-Ordner verbunden, schreibt sie neue Dateien zusätzlich in den Ordner (Liste in `overlay/dateien.json`).
+- `daten.js` mit Sponsoren, Fotos und Einstellungen liegt nur auf dem jeweiligen PC und kommt nie ins Repo.
+- Ohne Internet läuft einfach die Version weiter, die auf dem PC liegt.
+
+**Wichtig:** Was in diesem Repo liegt, läuft auf allen PCs in OBS. Gib Schreibrechte nur Leuten, denen ihr vertraut.
+
+## Entwicklung
+
+Die Quellen liegen in `quelle/`. Wie man baut und eine neue Version veröffentlicht, steht in [`quelle/ENTWICKLUNG.md`](quelle/ENTWICKLUNG.md).

@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>/*@LADER@*/</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phantom Order – Overlay-Steuerung</title>
+<style>
+/*@FONTFACE@*/
+:root {
+  --orange: #F35C00; --glut: #CC4700; --void: #000; --graphit: #1B1B1B; --eisen: #2E2E2E; --stahl: #3E3E3E;
+  --rauch: #A39C96; --bein: #F3EEE8; --licht: #FFB27A;
+  --display: "PO Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  --text: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--void); color: var(--bein); font: 15px/1.5 var(--text); -webkit-font-smoothing: antialiased; color-scheme: dark; }
+body { margin: 0; min-height: 100vh; }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+a { color: var(--licht); }
+code { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; font-size: 0.9em; background: #000; color: var(--licht); padding: 1px 5px; }
+
+/* Kopf: das Logo so, wie es im Original steht – schwarz auf Orange */
+.kopf { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 14px 28px; background: linear-gradient(105deg, var(--orange), var(--glut)); color: #000; }
+.marke { display: flex; align-items: center; gap: 12px; }
+.marke svg { display: block; width: auto; }
+.marke .emblem { height: 48px; }
+.marke .wortmarke { height: 25px; }
+.marke path { fill: #000; }
+.kopf h1 { margin: 0; padding-left: 22px; border-left: 3px solid #000; font: 800 27px/1 var(--display); letter-spacing: 0.01em; }
+.verbindung { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.status { display: grid; grid-template-columns: 12px auto; column-gap: 9px; align-items: center; line-height: 1.25; }
+.status i { width: 12px; height: 12px; box-shadow: inset 0 0 0 2px #000; clip-path: polygon(3px 0, 100% 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px); }
+.status[data-zustand="verbunden"] i, .status[data-zustand="speichert"] i { background: #000; }
+.status[data-zustand="speichert"] i { animation: puls 0.8s ease-in-out infinite alternate; }
+@keyframes puls { to { opacity: 0.25; } }
+.status b { font-weight: 700; font-size: 14.5px; }
+.status small { grid-column: 2; font-size: 12.5px; font-weight: 600; opacity: 0.75; }
+.textknopf { background: none; border: 0; padding: 0; font-weight: 700; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; color: #000; }
+.textknopf:focus-visible { outline: 2px solid #000; outline-offset: 3px; }
+
+.hinweis { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 28px; background: #2A1305; border-bottom: 1px solid #4E2408; }
+.hinweis p { margin: 0; flex: 1 1 380px; max-width: 80ch; }
+
+/* Knöpfe mit dem Schrägschnitt aus dem Logo */
+.knopf {
+  --s: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 8px 16px; border: 0; cursor: pointer;
+  font: 700 14.5px/1.1 var(--text); background: var(--eisen); color: var(--bein);
+  clip-path: polygon(var(--s) 0, 100% 0, 100% calc(100% - var(--s)), calc(100% - var(--s)) 100%, 0 100%, 0 var(--s));
+  transition: background-color 0.15s, color 0.15s;
+}
+.knopf:hover { background: var(--stahl); }
+.knopf:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--licht); }
+.knopf:disabled { opacity: 0.4; cursor: not-allowed; }
+.knopf.orange { background: var(--orange); color: #000; }
+.knopf.orange:hover { background: #FF6B12; }
+.knopf.schwarz { background: #000; color: var(--orange); }
+.knopf.schwarz:hover { background: #1C1C1C; }
+.knopf.schwarz:focus-visible { box-shadow: inset 0 0 0 2px var(--bein); }
+.knopf.leise { background: transparent; box-shadow: inset 0 0 0 1px var(--stahl); }
+.knopf.leise:hover { background: var(--eisen); }
+.knopf.leise:focus-visible { box-shadow: inset 0 0 0 2px var(--licht); }
+.knopf.klein { --s: 6px; min-height: 32px; padding: 5px 11px; font-size: 13.5px; }
+
+/* Raster */
+.raster { display: grid; grid-template-columns: minmax(360px, 1.08fr) minmax(420px, 1fr); gap: 28px; padding: 24px 28px 64px; max-width: 1520px; margin: 0 auto; align-items: start; }
+.buehne-spalte { position: sticky; top: 20px; }
+.buehne-spalte, .steuer-spalte { min-width: 0; }
+@media (max-width: 1000px) {
+  .raster { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 48px; }
+  .buehne-spalte { position: static; }
+  .kopf { padding: 14px 16px; }
+  .hinweis { padding: 12px 16px; }
+}
+@media (max-width: 620px) { .kopf h1 { border-left: 0; padding-left: 0; } }
+
+/* Vorschau-Bühne: angedeutete Spielszene, darauf die echten Overlays */
+.buehne {
+  --s: 16px;
+  position: relative; width: 100%; height: 280px; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.5)),
+    radial-gradient(120% 95% at 76% 16%, #4B5B70 0%, #26313F 38%, #10151C 78%);
+  clip-path: polygon(var(--s) 0, 100% 0, 100% calc(100% - var(--s)), calc(100% - var(--s)) 100%, 0 100%, 0 var(--s));
+}
+.buehne::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 64px), repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 64px); }
+.leinwand { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ort { position: absolute; }
+.ort iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent; pointer-events: none; }
+#ort-facecam { width: 640px; height: 360px; }
+#ort-sponsoren { width: 640px; height: 200px; }
+.kamera-platzhalter { position: absolute; inset: 0; }
+.kamera-platzhalter svg { display: block; width: 100%; height: 100%; }
+#panel-leinwand { position: absolute; left: 40px; top: 40px; visibility: hidden; }
+#ort-szene { width: 1920px; height: 1080px; left: 0; top: 0; visibility: hidden; }
+.buehne[data-modus="szene"]::before { display: none; }
+.buehne[data-modus="szene"] .ort { visibility: hidden; left: 0; top: 0; }
+.buehne[data-modus="szene"] #ort-szene { visibility: visible; }
+.buehne[data-modus="sponsoren"] #ort-sponsoren { left: 40px; top: 40px; }
+.buehne[data-modus="sponsoren"] #ort-facecam { visibility: hidden; left: 0; top: 0; }
+.buehne[data-modus="facecam"] #ort-facecam { left: 60px; top: 50px; }
+.buehne[data-modus="facecam"] #ort-sponsoren { visibility: hidden; left: 0; top: 0; }
+.buehne[data-modus="panel"] .ort, .buehne[data-modus="hochkant"] .ort { visibility: hidden; left: 0; top: 0; }
+.buehne[data-modus="panel"] #panel-leinwand, .buehne[data-modus="hochkant"] #panel-leinwand { visibility: visible; }
+.buehne[data-modus="gesamt"] #ort-facecam { left: 1392px; top: 48px; transform: scale(0.75); transform-origin: 0 0; }
+.buehne[data-modus="gesamt"] #ort-sponsoren { left: 48px; top: 832px; }
+.buehne-info { margin: 10px 2px 0; color: var(--rauch); font-size: 13.5px; max-width: 70ch; }
+
+/* Reiter */
+.reiterleiste { display: flex; gap: 4px; border-bottom: 2px solid var(--eisen); margin-bottom: 18px; overflow-x: auto; }
+.reiterleiste button {
+  --s: 9px; border: 0; background: transparent; color: var(--rauch); cursor: pointer; white-space: nowrap;
+  font: 800 18px/1 var(--display); letter-spacing: 0.02em; padding: 12px 16px 10px;
+  clip-path: polygon(var(--s) 0, 100% 0, 100% 100%, 0 100%, 0 var(--s));
+}
+.reiterleiste button:hover:not([aria-selected="true"]) { color: var(--bein); background: var(--graphit); }
+.reiterleiste button[aria-selected="true"] { background: var(--orange); color: #000; }
+.reiterleiste button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--licht); }
+
+/* Karten */
+.karte {
+  --s: 14px; background: var(--graphit); padding: 20px 22px 22px; margin-bottom: 16px;
+  clip-path: polygon(var(--s) 0, 100% 0, 100% calc(100% - var(--s)), calc(100% - var(--s)) 100%, 0 100%, 0 var(--s));
+}
+.karte h2 { margin: 0 0 14px; font: 800 22px/1.1 var(--display); letter-spacing: 0.01em; }
+.karte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.karte-kopf h2 { margin: 0; }
+.zaehler { color: var(--rauch); font-size: 13.5px; font-weight: 600; }
+
+/* Felder */
+.feld { display: grid; gap: 6px; margin: 0 0 14px; min-width: 0; }
+.feld > span, .feld > legend, .gruppe-titel { font-size: 13.5px; font-weight: 600; color: var(--rauch); padding: 0; }
+.feldreihe { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
+.feldreihe .feld { flex: 1 1 160px; }
+.feldreihe .feld.schmal { flex: 0 0 150px; }
+input[type="text"], input[type="number"], input[type="time"] { width: 100%; min-height: 40px; padding: 8px 12px; background: #000; border: 1px solid var(--stahl); border-radius: 0; color: var(--bein); }
+input[type="text"]:focus, input[type="number"]:focus, input[type="time"]:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+.feldreihe .knopf { margin-bottom: 14px; }
+.untertitel { margin: 22px 0 10px; font: 800 18px/1.1 var(--display); letter-spacing: 0.01em; }
+.screenwahl { margin-bottom: 16px; }
+input::placeholder { color: #75706B; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.hilfe { margin: 6px 0 0; color: var(--rauch); font-size: 13.5px; max-width: 70ch; }
+.plan { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 12px 14px; background: #000; border-left: 3px solid var(--orange); }
+.plan p { margin: 0; flex: 1 1 240px; }
+
+/* Schalter */
+.schalter { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; font-weight: 600; }
+.schalter input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.schalter .spur { position: relative; flex: none; width: 46px; height: 24px; background: var(--stahl); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); transition: background-color 0.15s; }
+.schalter .spur::after { content: ""; position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; background: var(--bein); transition: transform 0.18s cubic-bezier(.2, .8, .2, 1), background-color 0.15s; }
+.schalter input:checked + .spur { background: var(--orange); }
+.schalter input:checked + .spur::after { transform: translateX(22px); background: #000; }
+.schalter input:focus-visible + .spur { box-shadow: inset 0 0 0 2px var(--licht); }
+.schalter-liste { display: grid; gap: 14px; margin-bottom: 18px; }
+
+/* Segment-Auswahl */
+.segmentwahl { display: inline-flex; flex-wrap: wrap; background: #000; padding: 3px; gap: 3px; }
+.segmentwahl label { position: relative; cursor: pointer; }
+.segmentwahl input { position: absolute; opacity: 0; pointer-events: none; }
+.segmentwahl span { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; font-weight: 600; color: var(--rauch); }
+.segmentwahl label:hover span { color: var(--bein); }
+.segmentwahl input:checked + span { background: var(--orange); color: #000; }
+.segmentwahl input:focus-visible + span { box-shadow: inset 0 0 0 2px var(--licht); }
+
+/* Sponsorenliste */
+.sponsorliste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sponsor { background: #000; box-shadow: inset 0 0 0 1px var(--eisen); }
+.zeile {
+  display: grid; align-items: center; gap: 8px 14px; padding: 12px 14px;
+  grid-template-columns: auto 104px minmax(0, 1fr) auto;
+  grid-template-areas: "sort daumen angaben schalter" "sort daumen aktionen aktionen";
+}
+.reihenfolge { grid-area: sort; display: grid; gap: 4px; }
+.symbolknopf { width: 30px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; background: var(--eisen); color: var(--bein); cursor: pointer; }
+.symbolknopf svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.symbolknopf:hover:not(:disabled) { background: var(--stahl); }
+.symbolknopf:disabled { opacity: 0.28; cursor: default; }
+.symbolknopf:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--licht); }
+.daumen { grid-area: daumen; width: 104px; height: 60px; display: grid; place-items: center; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px); }
+.daumen.hg-weiss { background: #fff; }
+.daumen.hg-schwarz { background: #000; box-shadow: inset 0 0 0 1px var(--stahl); }
+.daumen.hg-ohne { background: linear-gradient(115deg, var(--orange), var(--glut)); }
+.daumen img { display: block; max-width: 84%; max-height: 76%; object-fit: contain; }
+.daumen .ohne-logo { font: 800 13px/1 var(--display); color: #777; letter-spacing: 0.04em; }
+.angaben { grid-area: angaben; min-width: 0; display: grid; }
+.a-name { font: 800 19px/1.15 var(--display); letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a-text { color: var(--rauch); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+.zeile .schalter { grid-area: schalter; justify-self: end; }
+.aktionen { grid-area: aktionen; display: flex; flex-wrap: wrap; gap: 6px; }
+.sponsor.inaktiv .daumen, .sponsor.inaktiv .angaben { opacity: 0.42; }
+.editor { border-top: 1px solid var(--eisen); padding: 16px 14px 4px 58px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.editor .logo-feld, .editor .wahl { grid-column: 1 / -1; }
+.logo-ablage { display: flex; align-items: center; gap: 14px; padding: 10px; border: 1px dashed var(--stahl); }
+.logo-ablage .hilfe { margin-top: 6px; }
+.daumen.gross { width: 160px; height: 84px; flex: none; }
+.ziel { border-color: var(--orange) !important; background: rgba(243, 92, 0, 0.1); }
+.ablage { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; padding: 16px; border: 1px dashed var(--stahl); }
+.ablage p { margin: 0; color: var(--rauch); flex: 1 1 220px; }
+.ablage-knoepfe { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ablage .textknopf { color: var(--bein); }
+.ablage .textknopf:focus-visible { outline-color: var(--licht); }
+.leer { margin: 0; padding: 18px 16px; color: var(--rauch); background: #000; }
+@media (max-width: 620px) {
+  .zeile { grid-template-columns: auto 84px minmax(0, 1fr); grid-template-areas: "sort daumen angaben" "sort schalter schalter" "aktionen aktionen aktionen"; }
+  .daumen { width: 84px; height: 50px; }
+  .zeile .schalter { justify-self: start; }
+  .editor { grid-template-columns: 1fr; padding-left: 14px; }
+}
+
+/* Twitch-Panels */
+.vorlagen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.chip { border: 0; background: #000; color: var(--bein); font: 700 13.5px/1 var(--text); padding: 9px 12px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--stahl); }
+.chip:hover { background: var(--eisen); }
+.chip[aria-pressed="true"] { background: var(--orange); color: #000; box-shadow: none; }
+.chip:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--licht); }
+.symbolwahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin-bottom: 18px; }
+.symbolwahl legend { margin-bottom: 6px; }
+.symbolwahl label { position: relative; cursor: pointer; }
+.symbolwahl input { position: absolute; opacity: 0; pointer-events: none; }
+.symbolwahl span { display: grid; place-items: center; height: 52px; background: #000; box-shadow: inset 0 0 0 1px var(--stahl); color: var(--orange); font-size: 12.5px; font-weight: 700; }
+.symbolwahl svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: miter; }
+.symbolwahl label:hover span { background: var(--eisen); }
+.symbolwahl input:checked + span { background: var(--orange); color: #000; box-shadow: none; }
+.symbolwahl input:focus-visible + span { box-shadow: inset 0 0 0 2px var(--licht); }
+.panel-sponsoren { list-style: none; margin: 0; padding: 0; }
+.panel-sponsoren li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--eisen); }
+.panel-sponsoren .daumen { width: 76px; height: 44px; }
+.panel-sponsoren strong { flex: 1 1 auto; min-width: 0; font: 800 17px/1.15 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Personen fürs Hochkant-Panel */
+.personenliste { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.person { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; padding: 14px; background: #000; box-shadow: inset 0 0 0 1px var(--eisen); align-items: start; }
+.foto-spalte { display: grid; gap: 6px; justify-items: start; }
+.foto { width: 96px; height: 124px; display: grid; place-items: center; background: linear-gradient(160deg, var(--orange), var(--glut)); clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); }
+.foto img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.foto .ohne-logo { font: 800 13px/1 var(--display); color: rgba(0, 0, 0, 0.55); letter-spacing: 0.04em; }
+.foto-spalte.ziel { outline: 2px dashed var(--orange); outline-offset: 4px; }
+.person-inhalt { min-width: 0; display: grid; gap: 10px; }
+.person-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.p-titel { font: 800 18px/1.1 var(--display); letter-spacing: 0.01em; }
+.p-platz, .p-art { font-size: 13px; color: var(--rauch); }
+.p-art { padding: 1px 7px; background: var(--eisen); color: var(--bein); font-weight: 600; font-size: 12px; }
+.regler { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.regler label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--rauch); }
+input[type="range"] { width: 100%; accent-color: var(--orange); }
+.person .reihenfolge { grid-area: auto; }
+.person-knoepfe { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+@media (max-width: 620px) {
+  .person { grid-template-columns: 76px minmax(0, 1fr); }
+  .foto { width: 76px; height: 98px; }
+  .regler { grid-template-columns: 1fr; }
+  .person .reihenfolge { grid-column: 1 / -1; display: flex; }
+}
+
+/* Einrichtung */
+.schritte { list-style: none; margin: 0; padding: 0; counter-reset: schritt; display: grid; gap: 14px; }
+.schritte li { counter-increment: schritt; display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; max-width: 75ch; }
+.schritte li::before { content: counter(schritt); display: grid; place-items: center; width: 30px; height: 30px; background: var(--orange); color: #000; font: 800 17px/1 var(--display); clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px); }
+.karte p { max-width: 75ch; }
+.liste-einfach { margin: 0; padding-left: 18px; display: grid; gap: 8px; max-width: 75ch; }
+
+/* Meldung unten */
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 12px 14px 12px 18px; background: #000; color: var(--bein); border-left: 4px solid var(--orange); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55); }
+.toast span { max-width: 60ch; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <div class="marke">
+    <svg class="emblem" viewBox="@@EMBLEM_VIEWBOX@@" aria-hidden="true"><path d="@@EMBLEM_BODY@@"/><path d="@@EYE_L@@"/><path d="@@EYE_R@@"/></svg>
+    <svg class="wortmarke" viewBox="@@WORD_VIEWBOX@@" role="img" aria-label="Phantom Order"><path fill-rule="evenodd" d="@@WORDMARK@@"/></svg>
+  </div>
+  <h1>Overlay-Steuerung</h1>
+  <div class="verbindung">
+    <div class="status" id="status" data-zustand="getrennt" aria-live="polite"><i></i><b id="status-text">Nicht verbunden</b><small id="status-zeit" hidden></small></div>
+    <button type="button" class="knopf schwarz" id="verbinden">Overlay-Ordner verbinden</button>
+    <button type="button" class="textknopf" id="ordner-wechseln" hidden>Anderen Ordner wählen</button>
+  </div>
+</header>
+
+<div class="hinweis" id="hinweis" hidden>
+  <p id="hinweis-text"></p>
+  <button type="button" class="knopf orange klein" id="hinweis-knopf"></button>
+</div>
+
+<main class="raster">
+  <section class="buehne-spalte" aria-label="Vorschau">
+    <div class="buehne" id="buehne" data-modus="sponsoren">
+      <div class="leinwand" id="leinwand">
+        <div class="ort" id="ort-facecam">
+          <div class="kamera-platzhalter" aria-hidden="true">
+            <svg viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice">
+              <defs><linearGradient id="kam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#46403C"/><stop offset="1" stop-color="#1C1917"/></linearGradient></defs>
+              <rect width="640" height="360" fill="url(#kam)"/>
+              <circle cx="320" cy="150" r="62" fill="#5A524C"/>
+              <path d="M160 360C172 268 240 228 320 228C400 228 468 268 480 360Z" fill="#5A524C"/>
+            </svg>
+          </div>
+          <iframe id="frame-facecam" src="facecam.html?vorschau=1" width="640" height="360" title="Vorschau des Facecam-Rahmens" tabindex="-1"></iframe>
+        </div>
+        <div class="ort" id="ort-sponsoren">
+          <iframe id="frame-sponsoren" src="sponsoren.html?vorschau=1" width="640" height="200" title="Vorschau der Sponsoren-Einblendung" tabindex="-1"></iframe>
+        </div>
+        <div class="ort" id="ort-szene">
+          <iframe id="frame-szene" src="starting.html?vorschau=1" width="1920" height="1080" title="Vorschau des Screens" tabindex="-1"></iframe>
+        </div>
+        <canvas id="panel-leinwand" width="640" height="200" role="img" aria-label="Vorschau des Twitch-Panels"></canvas>
+      </div>
+    </div>
+    <p class="buehne-info" id="buehne-info"></p>
+  </section>
+
+  <section class="steuer-spalte">
+    <nav class="reiterleiste" role="tablist" aria-label="Bereiche">
+      <button type="button" role="tab" id="reiter-sponsoren" aria-controls="tab-sponsoren" data-tab="sponsoren" aria-selected="true">Sponsoren</button>
+      <button type="button" role="tab" id="reiter-facecam" aria-controls="tab-facecam" data-tab="facecam" aria-selected="false" tabindex="-1">Facecam</button>
+      <button type="button" role="tab" id="reiter-screens" aria-controls="tab-screens" data-tab="screens" aria-selected="false" tabindex="-1">Screens</button>
+      <button type="button" role="tab" id="reiter-panels" aria-controls="tab-panels" data-tab="panels" aria-selected="false" tabindex="-1">Twitch-Panels</button>
+      <button type="button" role="tab" id="reiter-einrichtung" aria-controls="tab-einrichtung" data-tab="einrichtung" aria-selected="false" tabindex="-1">Einrichtung</button>
+    </nav>
+
+    <!-- Sponsoren -->
+    <div class="tab" id="tab-sponsoren" role="tabpanel" aria-labelledby="reiter-sponsoren">
+      <div class="karte">
+        <div class="karte-kopf">
+          <h2>Einblendung im Stream</h2>
+          <label class="schalter"><input type="checkbox" id="sp-aktiv"><span class="spur" aria-hidden="true"></span><span id="sp-aktiv-text">An</span></label>
+        </div>
+        <fieldset class="feld">
+          <legend class="gruppe-titel">Wann erscheint die Karte?</legend>
+          <div class="segmentwahl">
+            <label><input type="radio" name="sp-modus" value="dauerhaft"><span>Immer sichtbar</span></label>
+            <label><input type="radio" name="sp-modus" value="intervall"><span>In Abständen</span></label>
+          </div>
+        </fieldset>
+        <div class="feldreihe">
+          <label class="feld schmal" id="sp-intervall"><span>Alle … Minuten</span><input type="number" id="sp-minuten" min="1" max="240" inputmode="numeric"></label>
+          <label class="feld schmal"><span>Sekunden pro Sponsor</span><input type="number" id="sp-sekunden" min="3" max="120" inputmode="numeric"></label>
+          <label class="feld"><span>Überschrift</span><input type="text" id="sp-ueberschrift" maxlength="24" placeholder="Sponsoren"></label>
+        </div>
+        <div class="plan">
+          <p id="sp-plan" aria-live="polite"></p>
+          <button type="button" class="knopf klein" id="sp-jetzt">Jetzt einblenden</button>
+        </div>
+      </div>
+
+      <div class="karte">
+        <div class="karte-kopf"><h2>Sponsoren</h2><span class="zaehler" id="sp-zaehler"></span></div>
+        <p class="leer" id="sp-leer" hidden>Noch keine Sponsoren. Zieh ein Logo in das Feld unten oder klick auf „Sponsor hinzufügen“.</p>
+        <ul class="sponsorliste" id="sp-liste"></ul>
+        <div class="ablage" id="sp-ablage">
+          <p>Logos hierher ziehen. Jedes Bild wird ein neuer Sponsor.</p>
+          <div class="ablage-knoepfe">
+            <button type="button" class="knopf orange" id="sp-neu">Sponsor hinzufügen</button>
+            <button type="button" class="textknopf" id="sp-neu-ohne">Ohne Logo anlegen</button>
+          </div>
+          <input type="file" id="sp-dateien" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple hidden>
+        </div>
+      </div>
+    </div>
+
+    <!-- Facecam -->
+    <div class="tab" id="tab-facecam" role="tabpanel" aria-labelledby="reiter-facecam" hidden>
+      <div class="karte">
+        <h2>Namensschild</h2>
+        <label class="feld"><span>Name neben dem Logo</span><input type="text" id="fc-name" maxlength="28" placeholder="z. B. @deinname"></label>
+        <p class="hilfe">Leer lassen, wenn nur das Phantom-Order-Logo zu sehen sein soll.</p>
+      </div>
+      <div class="karte">
+        <h2>Bewegung</h2>
+        <div class="schalter-liste">
+          <label class="schalter"><input type="checkbox" id="fc-blinzeln"><span class="spur" aria-hidden="true"></span>Augen blinzeln ab und zu</label>
+          <label class="schalter"><input type="checkbox" id="fc-lauflicht"><span class="spur" aria-hidden="true"></span>Lichtstreifen läuft um den Rahmen</label>
+        </div>
+        <button type="button" class="knopf" id="fc-intro">Intro im Stream abspielen</button>
+        <p class="hilfe">Das Intro läuft auch von selbst, sobald die Quelle in OBS sichtbar wird.</p>
+      </div>
+      <div class="karte">
+        <h2>Größe</h2>
+        <p class="hilfe">Stell die Browserquelle in OBS genau auf die Größe deiner Kamera im Bild, zum Beispiel 640 × 360 oder 480 × 270. Rahmen und Namensschild passen sich jeder Größe an.</p>
+      </div>
+    </div>
+
+    <!-- Screens -->
+    <div class="tab" id="tab-screens" role="tabpanel" aria-labelledby="reiter-screens" hidden>
+      <div class="karte">
+        <div class="segmentwahl screenwahl" role="radiogroup" aria-label="Screen wählen">
+          <label><input type="radio" name="sc-wahl" value="start" checked><span>Starting</span></label>
+          <label><input type="radio" name="sc-wahl" value="pause"><span>Pause</span></label>
+          <label><input type="radio" name="sc-wahl" value="offline"><span>Offline</span></label>
+        </div>
+        <h2 id="sc-ueberschrift">Starting-Screen</h2>
+        <label class="feld"><span>Titel</span><input type="text" id="sc-titel" maxlength="32"></label>
+        <label class="feld"><span>Text darunter</span><input type="text" id="sc-text" maxlength="90"></label>
+        <div id="sc-countdown">
+          <h3 class="untertitel">Countdown</h3>
+          <div class="feldreihe">
+            <label class="feld schmal"><span>Minuten</span><input type="number" id="sc-minuten" min="1" max="600" value="5" inputmode="numeric"></label>
+            <button type="button" class="knopf orange" id="sc-starten">Countdown starten</button>
+          </div>
+          <div class="feldreihe">
+            <label class="feld schmal"><span>Oder bis Uhrzeit</span><input type="time" id="sc-uhrzeit"></label>
+            <button type="button" class="knopf" id="sc-bis">Bis dahin zählen</button>
+          </div>
+          <div class="plan">
+            <p id="sc-status" aria-live="polite"></p>
+            <button type="button" class="knopf klein" id="sc-aus">Countdown aus</button>
+          </div>
+        </div>
+        <div id="sc-offline" hidden>
+          <label class="feld"><span>Nächster Stream</span><input type="text" id="sc-naechster" maxlength="40" placeholder="z. B. Freitag, 19 Uhr"></label>
+          <p class="hilfe">Leer lassen, wenn der Kasten nicht erscheinen soll.</p>
+        </div>
+      </div>
+      <div class="karte">
+        <h2>Fußzeile auf allen Screens</h2>
+        <label class="feld"><span>Text unten links</span><input type="text" id="sc-fuss" maxlength="60" placeholder="z. B. discord.gg/phantomorder"></label>
+        <p class="hilfe">Leg in OBS für jeden Screen eine eigene Szene mit einer Browserquelle in 1920 × 1080 an. Wie das geht, steht im Reiter „Einrichtung“.</p>
+      </div>
+    </div>
+
+    <!-- Twitch-Panels -->
+    <div class="tab" id="tab-panels" role="tabpanel" aria-labelledby="reiter-panels" hidden>
+      <div class="karte" id="ps-karte">
+        <h2>Hochkant-Panel mit Personen</h2>
+        <label class="feld"><span>Großer Titel unten</span><input type="text" id="ps-titel" maxlength="18" placeholder="Team"></label>
+        <ul class="personenliste" id="ps-liste"></ul>
+        <p class="leer" id="ps-leer" hidden>Noch keine Person. Füg bis zu drei Fotos hinzu.</p>
+        <div class="schalter-liste">
+          <label class="schalter"><input type="checkbox" id="ps-sponsoren"><span class="spur" aria-hidden="true"></span>Logos der eingeschalteten Sponsoren unten zeigen</label>
+        </div>
+        <div class="person-knoepfe">
+          <button type="button" class="knopf" id="ps-neu">Person hinzufügen</button>
+          <button type="button" class="knopf orange" id="ps-speichern">Hochkant-Panel als PNG speichern</button>
+        </div>
+        <p class="hilfe">Am besten wirken Fotos ohne Hintergrund (PNG), wie im Teamfoto-Stil: Die Personen stehen dann als Gruppe zusammen, die erste vorne. In Windows 11 nimmst du den Hintergrund in Paint mit „Hintergrund entfernen“ weg. Fotos mit Hintergrund erscheinen als schräge Bildstreifen nebeneinander. Mit „Größe“ und „Höhe“ richtest du jede Person aus.</p>
+        <p class="hilfe">Das Bild hat 640 × 960 Pixel, Twitch zeigt es mit 320 × 480 an.</p>
+      </div>
+      <div class="karte">
+        <h2>Panel gestalten</h2>
+        <div class="vorlagen" id="pn-vorlagen" aria-label="Vorlagen"></div>
+        <label class="feld"><span>Titel</span><input type="text" id="pn-titel" maxlength="22"></label>
+        <fieldset class="symbolwahl" id="pn-symbole"><legend class="gruppe-titel">Symbol</legend></fieldset>
+        <button type="button" class="knopf orange" id="pn-speichern">Panel als PNG speichern</button>
+        <p class="hilfe">Das Bild hat 640 × 200 Pixel. Twitch zeigt es mit 320 × 100 an, so bleibt es auch auf scharfen Bildschirmen klar. Alle Standard-Panels liegen schon fertig im Ordner <code>twitch-panels</code>.</p>
+      </div>
+      <div class="karte">
+        <h2>Panels für deine Sponsoren</h2>
+        <label class="feld"><span>Beschriftung über dem Namen</span><input type="text" id="pn-label" maxlength="16" placeholder="Sponsor"></label>
+        <p class="leer" id="pn-leer" hidden>Leg im Reiter „Sponsoren“ einen Sponsor an, dann kannst du hier sein Panel speichern.</p>
+        <ul class="panel-sponsoren" id="pn-sponsoren"></ul>
+      </div>
+    </div>
+
+    <!-- Einrichtung -->
+    <div class="tab" id="tab-einrichtung" role="tabpanel" aria-labelledby="reiter-einrichtung" hidden>
+      <div class="karte">
+        <h2>Overlays in OBS einbinden</h2>
+        <ol class="schritte">
+          <li><div>Entpack die ZIP-Datei und leg den Ordner <code>Phantom-Order-Overlay</code> an einen festen Platz, zum Beispiel unter Dokumente. OBS merkt sich den Pfad. Wenn du den Ordner später verschiebst, musst du die Quellen neu verknüpfen.</div></li>
+          <li><div>Klick in OBS bei „Quellen“ auf <b>+</b>, wähl „Browser“ und nenn die Quelle „Facecam-Rahmen“.</div></li>
+          <li><div>Hak „Lokale Datei“ an und wähl <code>facecam.html</code>. Stell Breite und Höhe auf die Größe deiner Kamera im Bild, zum Beispiel 640 × 360.</div></li>
+          <li><div>Schieb die Quelle in der Liste über deine Kamera und leg sie im Bild genau auf die Kamera.</div></li>
+          <li><div>Leg genauso eine zweite Browserquelle „Sponsoren“ mit <code>sponsoren.html</code> an: Breite 640, Höhe 200. Größer geht auch, solange das Verhältnis gleich bleibt, etwa 960 × 300.</div></li>
+          <li><div>Öffne diese Steuerung in Chrome oder Edge, klick oben auf „Overlay-Ordner verbinden“ und wähl den Ordner <code>Phantom-Order-Overlay</code>. Bestätig die Frage, ob die Seite Dateien bearbeiten darf. Ab dann ist jede Änderung nach etwa zwei Sekunden im Stream.</div></li>
+        </ol>
+      </div>
+      <div class="karte">
+        <h2>Screens einbinden</h2>
+        <ol class="schritte">
+          <li><div>Leg in OBS für jeden Screen eine eigene Szene an, zum Beispiel „Starting“, „Pause“ und „Offline“.</div></li>
+          <li><div>Füg in jeder Szene eine Browserquelle hinzu, hak „Lokale Datei“ an und wähl <code>starting.html</code>, <code>pause.html</code> oder <code>offline.html</code>. Breite 1920, Höhe 1080.</div></li>
+          <li><div>Titel, Texte und Countdown änderst du im Reiter „Screens“. Der Countdown läuft weiter, auch wenn du zwischendurch die Szene wechselst.</div></li>
+        </ol>
+      </div>
+      <div class="karte">
+        <h2>Twitch-Panels hochladen</h2>
+        <ol class="schritte">
+          <li><div>Öffne auf Twitch deinen Kanal und geh zum Bereich „Über“.</div></li>
+          <li><div>Schalte „Panels bearbeiten“ ein und füg ein neues Panel hinzu.</div></li>
+          <li><div>Lad das passende Bild aus <code>twitch-panels</code> hoch, trag den Link ein (etwa zu eurem Discord) und schreib den Text darunter. Das Hochkant-Panel mit euren Personen speicherst du im Reiter „Twitch-Panels“ und lädst es genauso hoch.</div></li>
+        </ol>
+      </div>
+      <div class="karte">
+        <h2>Updates</h2>
+        <p>Diese Steuerung hat Version <b id="up-version"></b>. Neue Versionen kommen automatisch von GitHub: Jede Seite holt sich beim Start die neueste Fassung, laufende Overlays laden sich spätestens nach 20 Minuten neu. Ist der Ordner verbunden, legt die Steuerung die neuen Dateien außerdem in den Overlay-Ordner. Deine Sponsoren und Einstellungen in <code>daten.js</code> fasst ein Update nie an.</p>
+        <div class="plan">
+          <p id="up-status" aria-live="polite">Noch nicht geprüft.</p>
+          <button type="button" class="knopf klein" id="up-pruefen">Jetzt nach Updates suchen</button>
+        </div>
+      </div>
+      <div class="karte">
+        <h2>Wenn etwas nicht klappt</h2>
+        <ul class="liste-einfach">
+          <li>Änderungen kommen nicht im Stream an: Schau oben rechts, ob „Verbunden“ steht. In OBS hilft ein Rechtsklick auf die Quelle und „Aktualisieren“.</li>
+          <li>Der Rahmen sitzt schief oder ist abgeschnitten: Breite und Höhe der Browserquelle müssen zur Kamera passen. Die Quelle nicht in OBS verzerren, sondern die Werte in den Eigenschaften ändern.</li>
+          <li>In Firefox oder Safari kann die Steuerung nicht direkt in den Ordner speichern. Lade dann nach deinen Änderungen <code>daten.js</code> herunter und ersetz damit die Datei im Overlay-Ordner.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<template id="vorlage-sponsor">
+  <li class="sponsor">
+    <div class="zeile">
+      <div class="reihenfolge">
+        <button type="button" class="symbolknopf hoch" aria-label="Nach oben schieben"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5L8 5.5L13 10.5"/></svg></button>
+        <button type="button" class="symbolknopf runter" aria-label="Nach unten schieben"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5L8 10.5L13 5.5"/></svg></button>
+      </div>
+      <div class="daumen"><img alt=""><span class="ohne-logo">KEIN LOGO</span></div>
+      <div class="angaben"><strong class="a-name"></strong><span class="a-text"></span></div>
+      <label class="schalter"><input type="checkbox" class="aktiv"><span class="spur" aria-hidden="true"></span><span class="schalter-text">Aktiv</span></label>
+      <div class="aktionen">
+        <button type="button" class="knopf leise klein zeigen">Jetzt zeigen</button>
+        <button type="button" class="knopf leise klein bearbeiten" aria-expanded="false">Bearbeiten</button>
+        <button type="button" class="knopf leise klein entfernen">Entfernen</button>
+      </div>
+    </div>
+    <div class="editor" hidden>
+      <label class="feld"><span>Name</span><input type="text" class="f-name" maxlength="40" placeholder="Name des Sponsors (optional)"></label>
+      <label class="feld"><span>Zusatztext</span><input type="text" class="f-text" maxlength="80" placeholder="z. B. Code PHANTOM für 10 % Rabatt"></label>
+      <div class="feld logo-feld">
+        <span>Logo</span>
+        <div class="logo-ablage">
+          <div class="daumen gross"><img alt=""><span class="ohne-logo">KEIN LOGO</span></div>
+          <div>
+            <button type="button" class="knopf klein logo-waehlen">Logo wählen</button>
+            <p class="hilfe">Oder Bild hierher ziehen. PNG, JPG, WebP oder SVG. Durchsichtige Ränder werden automatisch abgeschnitten.</p>
+          </div>
+          <input type="file" class="f-datei" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+        </div>
+      </div>
+      <fieldset class="feld wahl">
+        <legend class="gruppe-titel">Hintergrund hinter dem Logo</legend>
+        <div class="segmentwahl">
+          <label><input type="radio" value="weiss"><span>Weiß</span></label>
+          <label><input type="radio" value="schwarz"><span>Schwarz</span></label>
+          <label><input type="radio" value="ohne"><span>Ohne (Orange)</span></label>
+        </div>
+      </fieldset>
+    </div>
+  </li>
+</template>
+
+<template id="vorlage-person">
+  <li class="person">
+    <div class="foto-spalte">
+      <div class="foto"><img alt=""><span class="ohne-logo">KEIN FOTO</span></div>
+    </div>
+    <div class="person-inhalt">
+      <div class="person-kopf"><strong class="p-titel"></strong><span class="p-platz"></span><span class="p-art"></span></div>
+      <div class="person-knoepfe">
+        <button type="button" class="knopf klein foto-waehlen">Foto wählen</button>
+        <button type="button" class="knopf leise klein foto-weg">Foto entfernen</button>
+      </div>
+      <div class="regler">
+        <label><span>Größe</span><input type="range" class="p-zoom" min="60" max="160" step="2"></label>
+        <label><span>Höhe</span><input type="range" class="p-hoehe" min="-30" max="30" step="1"></label>
+      </div>
+      <input type="file" class="p-datei" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+    </div>
+    <div class="reihenfolge">
+      <button type="button" class="symbolknopf hoch" aria-label="Nach oben schieben"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5L8 5.5L13 10.5"/></svg></button>
+      <button type="button" class="symbolknopf runter" aria-label="Nach unten schieben"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5L8 10.5L13 5.5"/></svg></button>
+      <button type="button" class="symbolknopf weg" aria-label="Person entfernen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
+    </div>
+  </li>
+</template>
+
+<script>/*@LOGO_JS@*/</script>
+<script>
+poStart(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const klemmen = (v, a, b) => Math.min(b, Math.max(a, v));
+  const neueId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const KANN_ORDNER = typeof window.showDirectoryPicker === 'function';
+  const HINTERGRUENDE = ['weiss', 'schwarz', 'ohne'];
+
+  /* ---------------- Daten ---------------- */
+  const SZENEN_STANDARD = {
+    start: { titel: 'Gleich geht’s los', text: 'Der Stream startet in Kürze.' },
+    pause: { titel: 'Pause', text: 'Wir sind gleich zurück.' },
+    offline: { titel: 'Offline', text: 'Danke fürs Zuschauen!' }
+  };
+
+  function standardDaten() {
+    return {
+      version: 1, geaendert: 0,
+      facecam: { name: '', blinzeln: true, lauflicht: true, befehl: null },
+      sponsoren: { aktiv: true, ueberschrift: 'Sponsoren', modus: 'dauerhaft', sekunden: 8, minuten: 10, anker: 0, befehl: null, liste: [] },
+      szenen: {
+        fusszeile: '',
+        start: { titel: SZENEN_STANDARD.start.titel, text: SZENEN_STANDARD.start.text, ziel: 0 },
+        pause: { titel: SZENEN_STANDARD.pause.titel, text: SZENEN_STANDARD.pause.text, ziel: 0 },
+        offline: { titel: SZENEN_STANDARD.offline.titel, text: SZENEN_STANDARD.offline.text, naechster: '' }
+      },
+      personen: {
+        titel: 'Team',
+        sponsorleiste: true,
+        liste: [
+          { id: 'person-1', bild: '', freigestellt: true, zoom: 100, hoehe: 0 },
+          { id: 'person-2', bild: '', freigestellt: true, zoom: 100, hoehe: 0 },
+          { id: 'person-3', bild: '', freigestellt: true, zoom: 100, hoehe: 0 }
+        ]
+      }
+    };
+  }
+
+  function normalisieren(d) {
+    const s = standardDaten();
+    d = d && typeof d === 'object' ? d : {};
+    const fc = Object.assign(s.facecam, d.facecam && typeof d.facecam === 'object' ? d.facecam : {});
+    const sp = Object.assign(s.sponsoren, d.sponsoren && typeof d.sponsoren === 'object' ? d.sponsoren : {});
+    sp.liste = (Array.isArray(sp.liste) ? sp.liste : []).filter((x) => x && typeof x === 'object').map((x) => ({
+      id: String(x.id || neueId()),
+      name: String(x.name || '').slice(0, 40),
+      text: String(x.text || '').slice(0, 80),
+      logo: typeof x.logo === 'string' && x.logo.startsWith('data:image/') ? x.logo : '',
+      hintergrund: HINTERGRUENDE.includes(x.hintergrund) ? x.hintergrund : 'weiss',
+      aktiv: x.aktiv !== false
+    }));
+    sp.aktiv = sp.aktiv !== false;
+    sp.modus = sp.modus === 'intervall' ? 'intervall' : 'dauerhaft';
+    sp.sekunden = klemmen(Math.round(Number(sp.sekunden) || 8), 3, 120);
+    sp.minuten = klemmen(Math.round(Number(sp.minuten) || 10), 1, 240);
+    sp.anker = Number(sp.anker) || 0;
+    sp.ueberschrift = String(sp.ueberschrift == null ? 'Sponsoren' : sp.ueberschrift).slice(0, 24);
+    sp.befehl = sp.befehl && typeof sp.befehl === 'object' ? sp.befehl : null;
+    fc.name = String(fc.name || '').slice(0, 28);
+    fc.blinzeln = fc.blinzeln !== false;
+    fc.lauflicht = fc.lauflicht !== false;
+    fc.befehl = fc.befehl && typeof fc.befehl === 'object' ? fc.befehl : null;
+
+    const sz = s.szenen;
+    const szIn = d.szenen && typeof d.szenen === 'object' ? d.szenen : {};
+    sz.fusszeile = String(szIn.fusszeile || '').slice(0, 60);
+    for (const k of ['start', 'pause', 'offline']) {
+      const q = szIn[k] && typeof szIn[k] === 'object' ? szIn[k] : {};
+      if (typeof q.titel === 'string') sz[k].titel = q.titel.slice(0, 32);
+      if (typeof q.text === 'string') sz[k].text = q.text.slice(0, 90);
+      if (k === 'offline') sz[k].naechster = String(q.naechster || '').slice(0, 40);
+      else sz[k].ziel = Number(q.ziel) || 0;
+    }
+
+    const ps = s.personen;
+    if (d.personen && typeof d.personen === 'object') {
+      ps.titel = String(d.personen.titel == null ? 'Team' : d.personen.titel).slice(0, 18);
+      ps.sponsorleiste = d.personen.sponsorleiste !== false;
+      ps.liste = (Array.isArray(d.personen.liste) ? d.personen.liste : []).filter((x) => x && typeof x === 'object').slice(0, 3).map((x) => {
+        const bild = typeof x.bild === 'string' && x.bild.startsWith('data:image/') ? x.bild : '';
+        return {
+          id: String(x.id || neueId()),
+          bild,
+          freigestellt: bild ? x.freigestellt === true : true,
+          zoom: klemmen(Math.round(Number(x.zoom) || 100), 60, 160),
+          hoehe: klemmen(Math.round(Number(x.hoehe) || 0), -30, 30)
+        };
+      });
+    }
+    return { version: 1, geaendert: Number(d.geaendert) || 0, facecam: fc, sponsoren: sp, szenen: sz, personen: ps };
+  }
+
+  const datenText = (d) => '/* Phantom Order Overlay: Diese Datei schreibt die Steuerung (steuerung.html). */\nwindow.PO_DATEN = ' + JSON.stringify(d) + ';\n';
+
+  function datenAusText(t) {
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    try { return normalisieren(JSON.parse(t.slice(a, b + 1))); } catch (e) { return null; }
+  }
+
+  let daten = standardDaten();
+  let ordner = null;
+  let gemerkt = null;
+  let ungespeichert = false;
+  let zustand = KANN_ORDNER ? 'getrennt' : 'download';
+  let zuletztGespeichert = null;
+
+  /* ---------------- Speicher im Browser (Ordner-Zugriff und Sicherung) ---------------- */
+  function idbOeffnen() {
+    return new Promise((ok, fehler) => {
+      const r = indexedDB.open('phantom-order-steuerung', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('werte');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => fehler(r.error);
+    });
+  }
+  async function idbLesen(k) {
+    const db = await idbOeffnen();
+    return new Promise((ok, fehler) => {
+      const r = db.transaction('werte').objectStore('werte').get(k);
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => fehler(r.error);
+    });
+  }
+  async function idbSchreiben(k, v) {
+    const db = await idbOeffnen();
+    return new Promise((ok, fehler) => {
+      const tx = db.transaction('werte', 'readwrite');
+      tx.objectStore('werte').put(v, k);
+      tx.oncomplete = () => ok();
+      tx.onerror = () => fehler(tx.error);
+    });
+  }
+
+  let sicherungTimer = 0;
+  function sicherungPlanen() {
+    clearTimeout(sicherungTimer);
+    sicherungTimer = setTimeout(() => { idbSchreiben('daten', daten).catch(() => {}); }, 700);
+  }
+
+  /* ---------------- Speichern in den Overlay-Ordner ---------------- */
+  let speicherTimer = 0, speichertGerade = false, nochmal = false;
+
+  function speichernPlanen() {
+    clearTimeout(speicherTimer);
+    zustand = 'speichert';
+    statusZeigen();
+    speicherTimer = setTimeout(speichern, 350);
+  }
+
+  async function speichern() {
+    if (!ordner) { statusZeigen(); return; }
+    if (speichertGerade) { nochmal = true; return; }
+    speichertGerade = true;
+    try {
+      const datei = await ordner.getFileHandle('daten.js', { create: true });
+      const schreiber = await datei.createWritable();
+      await schreiber.write(datenText(daten));
+      await schreiber.close();
+      ungespeichert = false;
+      zuletztGespeichert = new Date();
+      zustand = 'verbunden';
+    } catch (err) {
+      console.error(err);
+      if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
+        gemerkt = ordner; ordner = null; zustand = 'erlauben';
+      } else if (err && err.name === 'NotFoundError') {
+        ordner = null; zustand = 'getrennt';
+        toast('Der Overlay-Ordner ist nicht mehr da. Verbinde ihn neu.');
+      } else {
+        zustand = 'fehler';
+      }
+    } finally {
+      speichertGerade = false;
+      statusZeigen();
+      if (nochmal) { nochmal = false; speichern(); }
+    }
+  }
+
+  async function istOverlayOrdner(h) {
+    try { await h.getFileHandle('sponsoren.html'); return true; } catch (e) { return false; }
+  }
+
+  async function ordnerWaehlen() {
+    let h;
+    try {
+      h = await window.showDirectoryPicker({ id: 'phantom-order-overlay', mode: 'readwrite' });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      toast('Der Ordner ließ sich nicht öffnen. Versuch es noch einmal oder nimm einen Unterordner, zum Beispiel in Dokumente.');
+      return;
+    }
+    if (!(await istOverlayOrdner(h))) {
+      toast(`Im Ordner „${h.name}“ liegt keine sponsoren.html. Wähl den Ordner, in dem die Overlay-Dateien liegen.`);
+      return;
+    }
+    await verbinden(h);
+  }
+
+  async function verbinden(h) {
+    ordner = h;
+    gemerkt = null;
+    idbSchreiben('ordner', h).catch(() => {});
+    let ausDatei = null;
+    try {
+      const datei = await h.getFileHandle('daten.js');
+      ausDatei = datenAusText(await (await datei.getFile()).text());
+    } catch (e) { ausDatei = null; }
+    if (ausDatei && ausDatei.geaendert >= daten.geaendert) {
+      daten = ausDatei;
+      ungespeichert = false;
+      allesAnzeigen();
+      zustand = 'verbunden';
+      zuletztGespeichert = null;
+      statusZeigen();
+    } else {
+      await speichern();
+    }
+    updatePruefen(false);
+  }
+
+  async function gemerktenOrdnerPruefen() {
+    if (!KANN_ORDNER) return;
+    let h = null;
+    try { h = await idbLesen('ordner'); } catch (e) { h = null; }
+    if (!h) return;
+    let recht = 'prompt';
+    try { recht = await h.queryPermission({ mode: 'readwrite' }); } catch (e) { recht = 'prompt'; }
+    if (recht === 'granted') { await verbinden(h); return; }
+    gemerkt = h;
+    zustand = 'erlauben';
+    statusZeigen();
+  }
+
+  async function zugriffErlauben() {
+    if (!gemerkt) { ordnerWaehlen(); return; }
+    try {
+      const recht = await gemerkt.requestPermission({ mode: 'readwrite' });
+      if (recht === 'granted') await verbinden(gemerkt);
+      else toast('Ohne Zugriff kann die Steuerung nicht in den Overlay-Ordner speichern.');
+    } catch (e) {
+      ordnerWaehlen();
+    }
+  }
+
+  function herunterladen() {
+    const blob = new Blob([datenText(daten)], { type: 'text/javascript' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'daten.js';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    ungespeichert = false;
+    statusZeigen();
+    toast('daten.js ist heruntergeladen. Ersetz damit die Datei im Overlay-Ordner.');
+  }
+
+  /* ---------------- Status und Hinweise ---------------- */
+  const uhrzeit = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+  function statusZeigen() {
+    const st = $('status'), text = $('status-text'), zeit = $('status-zeit'), knopf = $('verbinden'), wechseln = $('ordner-wechseln');
+    st.dataset.zustand = zustand;
+    knopf.hidden = false;
+    wechseln.hidden = true;
+    zeit.hidden = true;
+    if (zustand === 'download') {
+      text.textContent = ungespeichert ? 'Änderungen noch nicht im Overlay' : 'Speichern per Download';
+      knopf.textContent = 'daten.js herunterladen';
+    } else if (zustand === 'getrennt') {
+      text.textContent = 'Nicht verbunden';
+      knopf.textContent = 'Overlay-Ordner verbinden';
+    } else if (zustand === 'erlauben') {
+      text.textContent = 'Zugriff nötig';
+      knopf.textContent = 'Zugriff erlauben';
+    } else if (zustand === 'fehler') {
+      text.textContent = 'Speichern hat nicht geklappt';
+      knopf.textContent = 'Noch mal speichern';
+    } else {
+      text.textContent = ordner ? `Verbunden mit „${ordner.name}“` : 'Verbunden';
+      knopf.hidden = true;
+      wechseln.hidden = false;
+      zeit.hidden = false;
+      zeit.textContent = zustand === 'speichert' ? 'Speichert …' : zuletztGespeichert ? `Gespeichert um ${uhrzeit(zuletztGespeichert)}` : 'Alles gespeichert';
+    }
+    hinweisZeigen();
+  }
+
+  function hinweisZeigen() {
+    const box = $('hinweis'), p = $('hinweis-text'), k = $('hinweis-knopf');
+    let text = '', knopfText = '', aktion = null;
+    if (zustand === 'download' && ungespeichert) {
+      text = 'Dein Browser kann nicht direkt in den Overlay-Ordner speichern. Lad nach deinen Änderungen daten.js herunter und ersetz damit die Datei im Ordner. In Chrome oder Edge passiert das automatisch.';
+      knopfText = 'daten.js herunterladen'; aktion = herunterladen;
+    } else if (zustand === 'getrennt') {
+      text = ungespeichert
+        ? 'Deine Änderungen sind noch nicht im Stream. Verbinde den Overlay-Ordner, dann speichert die Steuerung jede Änderung sofort.'
+        : 'Verbinde einmal den Overlay-Ordner. Danach landet jede Änderung nach etwa zwei Sekunden in OBS.';
+      knopfText = 'Ordner verbinden'; aktion = ordnerWaehlen;
+    } else if (zustand === 'erlauben') {
+      text = 'Dein Browser fragt nach jedem Neustart einmal nach, ob die Steuerung weiter in den Overlay-Ordner speichern darf.';
+      knopfText = 'Zugriff erlauben'; aktion = zugriffErlauben;
+    } else if (zustand === 'fehler') {
+      text = 'Die Datei daten.js ließ sich nicht schreiben. Prüf, ob der Ordner noch da ist, und speichere noch einmal.';
+      knopfText = 'Noch mal speichern'; aktion = speichern;
+    }
+    box.hidden = !text;
+    p.textContent = text;
+    k.textContent = knopfText;
+    k.onclick = aktion;
+  }
+
+  $('verbinden').addEventListener('click', () => {
+    if (zustand === 'download') herunterladen();
+    else if (zustand === 'erlauben') zugriffErlauben();
+    else if (zustand === 'fehler') speichern();
+    else ordnerWaehlen();
+  });
+  $('ordner-wechseln').addEventListener('click', ordnerWaehlen);
+
+  let toastTimer = 0;
+  function toast(text, aktionText, aktion) {
+    const t = $('toast');
+    t.textContent = '';
+    const span = document.createElement('span');
+    span.textContent = text;
+    t.appendChild(span);
+    if (aktionText) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'knopf leise klein';
+      b.textContent = aktionText;
+      b.addEventListener('click', () => { t.hidden = true; aktion(); });
+      t.appendChild(b);
+    }
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, aktionText ? 8000 : 4200);
+  }
+
+  /* ---------------- Änderungen ---------------- */
+  function geaendert(opt = {}) {
+    daten.geaendert = Date.now();
+    ungespeichert = true;
+    vorschauSenden();
+    if (opt.liste) listeAnzeigen(opt.fokus);
+    planAnzeigen();
+    sicherungPlanen();
+    if (ordner) speichernPlanen();
+    else statusZeigen();
+  }
+
+  /* ---------------- Vorschau ---------------- */
+  const MODI = { sponsoren: [720, 280], facecam: [760, 460], panel: [720, 280], hochkant: [720, 1040], szene: [1920, 1080], gesamt: [1920, 1080] };
+
+  function buehneAnpassen() {
+    const b = $('buehne');
+    const [lw, lh] = MODI[b.dataset.modus] || MODI.sponsoren;
+    const maxH = Math.max(320, innerHeight - 190);
+    const s = Math.min(b.clientWidth / lw, maxH / lh);
+    b.style.height = Math.round(lh * s) + 'px';
+    const l = $('leinwand');
+    l.style.width = lw + 'px';
+    l.style.height = lh + 'px';
+    l.style.transform = `translateX(${Math.max(0, (b.clientWidth - lw * s) / 2)}px) scale(${s})`;
+  }
+  new ResizeObserver(buehneAnpassen).observe($('buehne'));
+  addEventListener('resize', buehneAnpassen);
+
+  function vorschauSenden() {
+    const fs = $('frame-sponsoren').contentWindow, ff = $('frame-facecam').contentWindow, fz = $('frame-szene').contentWindow;
+    const v = structuredClone(daten);
+    v.sponsoren.modus = 'dauerhaft';
+    v.sponsoren.aktiv = true;
+    try { if (fs) fs.postMessage({ typ: 'po-daten', daten: v }, '*'); } catch (e) { /* Vorschau nicht bereit */ }
+    try { if (ff) ff.postMessage({ typ: 'po-daten', daten }, '*'); } catch (e) { /* Vorschau nicht bereit */ }
+    try { if (fz) fz.postMessage({ typ: 'po-daten', daten }, '*'); } catch (e) { /* Vorschau nicht bereit */ }
+  }
+  addEventListener('message', (e) => { if (e.data && e.data.typ === 'po-bereit') vorschauSenden(); });
+
+  function vorschauIntro(id = 'frame-facecam') {
+    const f = $(id).contentWindow;
+    try { if (f) f.postMessage({ typ: 'po-intro' }, '*'); } catch (e) { /* egal */ }
+  }
+
+  function buehneInfo() {
+    const modus = $('buehne').dataset.modus;
+    const sp = daten.sponsoren;
+    let t = '';
+    if (modus === 'sponsoren') {
+      t = sp.modus === 'intervall'
+        ? `Die Vorschau zeigt die Karte die ganze Zeit. Im Stream erscheint sie alle ${sp.minuten} Minuten.`
+        : 'So sieht die Sponsoren-Einblendung im Stream aus.';
+      if (!sp.aktiv) t = 'Die Einblendung ist ausgeschaltet. Die Vorschau zeigt sie trotzdem, damit du sie bearbeiten kannst.';
+    } else if (modus === 'facecam') t = 'Der Rahmen über einem Platzhalter für dein Kamerabild.';
+    else if (modus === 'panel') t = 'Twitch zeigt das Panel mit 320 × 100 Pixeln unter deinem Stream an.';
+    else if (modus === 'hochkant') t = 'Twitch zeigt das Hochkant-Panel mit 320 × 480 Pixeln unter deinem Stream an.';
+    else if (modus === 'szene') t = 'So sieht der Screen in OBS aus, wenn du die Szene einblendest.';
+    else t = 'Beispiel-Anordnung auf einer Szene mit 1920 × 1080: Kamera oben rechts, Sponsoren unten links.';
+    $('buehne-info').textContent = t;
+  }
+
+  /* ---------------- Sponsoren: Einstellungen ---------------- */
+  const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  function planText() {
+    const sp = daten.sponsoren;
+    const aktive = sp.liste.filter((s) => s.aktiv).length;
+    if (!sp.aktiv) return 'Die Einblendung ist aus. Im Stream ist davon gerade nichts zu sehen.';
+    if (!aktive) return 'Kein Sponsor ist eingeschaltet. Füg einen hinzu oder schalte einen ein.';
+    const wort = aktive === 1 ? 'Sponsor' : 'Sponsoren';
+    if (sp.modus === 'dauerhaft') return `Die Karte ist die ganze Zeit zu sehen: ${aktive} ${wort}, je ${sp.sekunden} Sekunden.`;
+    const iv = sp.minuten * 60000, seit = Date.now() - sp.anker, laenge = aktive * sp.sekunden * 1000;
+    if (seit < 0) return `Nächste Einblendung in ${mmss(-seit)}.`;
+    const pos = seit % iv;
+    if (pos < laenge) return `Gerade im Stream zu sehen, noch ${mmss(laenge - pos)}.`;
+    return `Nächste Einblendung in ${mmss(iv - pos)}. Dann laufen ${aktive} ${wort} je ${sp.sekunden} Sekunden durch.`;
+  }
+
+  function planAnzeigen() {
+    if (aktiverTab === 'screens') screenStatus();
+    $('sp-plan').textContent = planText();
+    $('sp-jetzt').textContent = daten.sponsoren.modus === 'intervall' ? 'Jetzt einblenden' : 'Von vorn starten';
+    $('sp-jetzt').disabled = !daten.sponsoren.aktiv || !daten.sponsoren.liste.some((s) => s.aktiv);
+    buehneInfo();
+  }
+
+  function einstellungenAnzeigen() {
+    const sp = daten.sponsoren;
+    $('sp-aktiv').checked = sp.aktiv;
+    $('sp-aktiv-text').textContent = sp.aktiv ? 'An' : 'Aus';
+    for (const r of document.querySelectorAll('input[name="sp-modus"]')) r.checked = r.value === sp.modus;
+    $('sp-intervall').hidden = sp.modus !== 'intervall';
+    if (document.activeElement !== $('sp-minuten')) $('sp-minuten').value = sp.minuten;
+    if (document.activeElement !== $('sp-sekunden')) $('sp-sekunden').value = sp.sekunden;
+    if (document.activeElement !== $('sp-ueberschrift')) $('sp-ueberschrift').value = sp.ueberschrift;
+  }
+
+  $('sp-aktiv').addEventListener('change', (e) => { daten.sponsoren.aktiv = e.target.checked; einstellungenAnzeigen(); geaendert(); });
+  for (const r of document.querySelectorAll('input[name="sp-modus"]')) {
+    r.addEventListener('change', (e) => { daten.sponsoren.modus = e.target.value; einstellungenAnzeigen(); geaendert(); });
+  }
+  function zahlFeld(id, schluessel, min, max) {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      const v = parseInt(el.value, 10);
+      if (v >= min && v <= max && v !== daten.sponsoren[schluessel]) { daten.sponsoren[schluessel] = v; geaendert(); }
+    });
+    el.addEventListener('change', () => {
+      const v = parseInt(el.value, 10);
+      const neu = klemmen(Number.isFinite(v) ? v : daten.sponsoren[schluessel], min, max);
+      el.value = neu;
+      if (neu !== daten.sponsoren[schluessel]) { daten.sponsoren[schluessel] = neu; geaendert(); }
+    });
+  }
+  zahlFeld('sp-minuten', 'minuten', 1, 240);
+  zahlFeld('sp-sekunden', 'sekunden', 3, 120);
+  $('sp-ueberschrift').addEventListener('input', (e) => { daten.sponsoren.ueberschrift = e.target.value.slice(0, 24); geaendert(); });
+  $('sp-jetzt').addEventListener('click', () => {
+    daten.sponsoren.anker = Date.now();
+    daten.sponsoren.befehl = null;
+    geaendert();
+    toast(daten.sponsoren.modus === 'intervall' ? 'Die Sponsoren laufen jetzt einmal durch. Danach zählt der Abstand neu.' : 'Die Reihe beginnt wieder beim ersten Sponsor.');
+  });
+
+  /* ---------------- Sponsoren: Liste ---------------- */
+  const offen = new Set();
+
+  function daumenSetzen(el, s) {
+    el.classList.remove('hg-weiss', 'hg-schwarz', 'hg-ohne');
+    el.classList.add('hg-' + s.hintergrund);
+    const img = el.querySelector('img'), ohne = el.querySelector('.ohne-logo');
+    if (s.logo) { if (img.getAttribute('src') !== s.logo) img.src = s.logo; img.hidden = false; if (ohne) ohne.hidden = true; }
+    else { img.removeAttribute('src'); img.hidden = true; if (ohne) ohne.hidden = false; }
+  }
+
+  function zeileFuellen(li, s) {
+    li.querySelector('.a-name').textContent = s.name || 'Ohne Namen';
+    li.querySelector('.a-text').textContent = s.text || (s.logo ? '' : 'Noch kein Logo');
+    for (const d of li.querySelectorAll('.daumen')) daumenSetzen(d, s);
+  }
+
+  function editorUmschalten(li, id) {
+    const auf = offen.has(id);
+    li.querySelector('.editor').hidden = !auf;
+    const k = li.querySelector('.bearbeiten');
+    k.setAttribute('aria-expanded', String(auf));
+    k.textContent = auf ? 'Fertig' : 'Bearbeiten';
+  }
+
+  function zeileBauen(s, i, n) {
+    const li = $('vorlage-sponsor').content.firstElementChild.cloneNode(true);
+    li.dataset.id = s.id;
+    li.classList.toggle('inaktiv', !s.aktiv);
+    zeileFuellen(li, s);
+    li.querySelector('.hoch').disabled = i === 0;
+    li.querySelector('.runter').disabled = i === n - 1;
+    const schalter = li.querySelector('.aktiv');
+    schalter.checked = s.aktiv;
+    schalter.setAttribute('aria-label', `${s.name || 'Sponsor'} im Stream zeigen`);
+    li.querySelector('.zeigen').disabled = !s.aktiv;
+    li.querySelector('.f-name').value = s.name;
+    li.querySelector('.f-text').value = s.text;
+    for (const r of li.querySelectorAll('.wahl input')) { r.name = 'hg-' + s.id; r.checked = r.value === s.hintergrund; }
+    editorUmschalten(li, s.id);
+    return li;
+  }
+
+  function zaehlerAnzeigen() {
+    const l = daten.sponsoren.liste;
+    const a = l.filter((s) => s.aktiv).length;
+    $('sp-zaehler').textContent = l.length ? `${a} von ${l.length} eingeschaltet` : '';
+  }
+
+  function listeAnzeigen(fokus) {
+    const ul = $('sp-liste');
+    ul.textContent = '';
+    const liste = daten.sponsoren.liste;
+    liste.forEach((s, i) => ul.appendChild(zeileBauen(s, i, liste.length)));
+    $('sp-leer').hidden = liste.length > 0;
+    zaehlerAnzeigen();
+    panelSponsorenAnzeigen();
+    if (fokus) {
+      const li = ul.querySelector(`[data-id="${CSS.escape(fokus.id)}"]`);
+      let el = li && li.querySelector(fokus.sel);
+      if (el && el.disabled) el = li.querySelector(fokus.sel === '.hoch' ? '.runter' : '.hoch');
+      if (el && !el.disabled) el.focus();
+    }
+  }
+
+  const sponsorFinden = (id) => daten.sponsoren.liste.find((s) => s.id === id);
+
+  function entfernen(id) {
+    const liste = daten.sponsoren.liste;
+    const i = liste.findIndex((s) => s.id === id);
+    if (i < 0) return;
+    const [s] = liste.splice(i, 1);
+    offen.delete(id);
+    geaendert({ liste: true });
+    toast(`„${s.name || 'Sponsor'}“ ist entfernt.`, 'Rückgängig', () => {
+      daten.sponsoren.liste.splice(Math.min(i, daten.sponsoren.liste.length), 0, s);
+      geaendert({ liste: true });
+    });
+  }
+
+  $('sp-liste').addEventListener('click', (e) => {
+    const knopf = e.target.closest('button');
+    if (!knopf) return;
+    const li = knopf.closest('.sponsor');
+    if (!li) return;
+    const id = li.dataset.id, s = sponsorFinden(id);
+    if (!s) return;
+    const liste = daten.sponsoren.liste, i = liste.indexOf(s);
+    if (knopf.classList.contains('hoch') && i > 0) {
+      [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]];
+      geaendert({ liste: true, fokus: { id, sel: '.hoch' } });
+    } else if (knopf.classList.contains('runter') && i < liste.length - 1) {
+      [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]];
+      geaendert({ liste: true, fokus: { id, sel: '.runter' } });
+    } else if (knopf.classList.contains('zeigen')) {
+      daten.sponsoren.befehl = { typ: 'zeigen', id, zeit: Date.now() };
+      geaendert();
+      toast(`„${s.name || 'Sponsor'}“ ist jetzt ${daten.sponsoren.sekunden} Sekunden im Stream zu sehen.`);
+    } else if (knopf.classList.contains('bearbeiten')) {
+      if (offen.has(id)) offen.delete(id); else offen.add(id);
+      editorUmschalten(li, id);
+      if (offen.has(id)) li.querySelector('.f-name').focus();
+    } else if (knopf.classList.contains('entfernen')) {
+      entfernen(id);
+    } else if (knopf.classList.contains('logo-waehlen')) {
+      li.querySelector('.f-datei').click();
+    }
+  });
+
+  $('sp-liste').addEventListener('change', async (e) => {
+    const li = e.target.closest('.sponsor');
+    if (!li) return;
+    const s = sponsorFinden(li.dataset.id);
+    if (!s) return;
+    if (e.target.classList.contains('aktiv')) {
+      s.aktiv = e.target.checked;
+      li.classList.toggle('inaktiv', !s.aktiv);
+      li.querySelector('.zeigen').disabled = !s.aktiv;
+      zaehlerAnzeigen();
+      geaendert();
+    } else if (e.target.type === 'radio') {
+      s.hintergrund = e.target.value;
+      zeileFuellen(li, s);
+      geaendert();
+    } else if (e.target.classList.contains('f-datei')) {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (f) await logoSetzen(s, f, li);
+    }
+  });
+
+  $('sp-liste').addEventListener('input', (e) => {
+    const li = e.target.closest('.sponsor');
+    if (!li) return;
+    const s = sponsorFinden(li.dataset.id);
+    if (!s) return;
+    if (e.target.classList.contains('f-name')) { s.name = e.target.value.slice(0, 40); zeileFuellen(li, s); geaendert(); }
+    else if (e.target.classList.contains('f-text')) { s.text = e.target.value.slice(0, 80); zeileFuellen(li, s); geaendert(); }
+  });
+
+  const hatDateien = (e) => !!(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
+  addEventListener('dragover', (e) => { if (hatDateien(e)) e.preventDefault(); });
+  addEventListener('drop', (e) => { if (hatDateien(e)) e.preventDefault(); });
+
+  function ablageZiel(bereich, wahl, beiDrop) {
+    bereich.addEventListener('dragover', (e) => {
+      const z = wahl(e);
+      if (z && hatDateien(e)) { e.preventDefault(); z.classList.add('ziel'); }
+    });
+    bereich.addEventListener('dragleave', (e) => {
+      const z = wahl(e);
+      if (z && !z.contains(e.relatedTarget)) z.classList.remove('ziel');
+    });
+    bereich.addEventListener('drop', (e) => {
+      const z = wahl(e);
+      if (!z || !hatDateien(e)) return;
+      e.preventDefault();
+      z.classList.remove('ziel');
+      beiDrop(z, [...e.dataTransfer.files]);
+    });
+  }
+  ablageZiel($('sp-liste'), (e) => e.target.closest('.logo-ablage'), (z, dateien) => {
+    const li = z.closest('.sponsor');
+    const s = li && sponsorFinden(li.dataset.id);
+    if (s && dateien[0]) logoSetzen(s, dateien[0], li);
+  });
+  ablageZiel($('sp-ablage'), () => $('sp-ablage'), (z, dateien) => sponsorenAusDateien(dateien));
+
+  /* ---------------- Logos verarbeiten ---------------- */
+  function sichtbarerBereich(ctx, w, h) {
+    const d = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      const zeile = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (d[zeile + x * 4 + 3] > 10) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return { x: 0, y: 0, w, h };
+    const rand = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+    x0 = Math.max(0, x0 - rand); y0 = Math.max(0, y0 - rand);
+    x1 = Math.min(w - 1, x1 + rand); y1 = Math.min(h - 1, y1 + rand);
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+
+  async function logoVerarbeiten(datei) {
+    const istSvg = datei.type === 'image/svg+xml' || /\.svg$/i.test(datei.name);
+    if (!istSvg && !/^image\//.test(datei.type) && !/\.(png|jpe?g|webp|gif)$/i.test(datei.name)) throw new Error('kein-bild');
+    if (datei.size > 15 * 1024 * 1024) throw new Error('zu-gross');
+    if (istSvg) {
+      const text = await datei.text();
+      if (!/<svg[\s>]/i.test(text)) throw new Error('kein-bild');
+      const bytes = new TextEncoder().encode(text);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return 'data:image/svg+xml;base64,' + btoa(bin);
+    }
+    const url = URL.createObjectURL(datei);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) throw new Error('kein-bild');
+      const f = Math.min(1, 2000 / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * f));
+      c.height = Math.max(1, Math.round(h * f));
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const b = sichtbarerBereich(ctx, c.width, c.height);
+      const s = Math.min(1, 720 / b.w, 360 / b.h);
+      const aus = document.createElement('canvas');
+      aus.width = Math.max(1, Math.round(b.w * s));
+      aus.height = Math.max(1, Math.round(b.h * s));
+      const o = aus.getContext('2d');
+      o.imageSmoothingQuality = 'high';
+      o.drawImage(c, b.x, b.y, b.w, b.h, 0, 0, aus.width, aus.height);
+      let ergebnis = aus.toDataURL('image/png');
+      if (ergebnis.length > 600000) {
+        const webp = aus.toDataURL('image/webp', 0.92);
+        if (webp.startsWith('data:image/webp') && webp.length < ergebnis.length) ergebnis = webp;
+      }
+      return ergebnis;
+    } catch (err) {
+      if (err && (err.message === 'zu-gross' || err.message === 'kein-bild')) throw err;
+      throw new Error('kein-bild');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  const logoFehlerText = (err) => err && err.message === 'zu-gross'
+    ? 'Das Bild ist größer als 15 MB. Nimm eine kleinere Datei.'
+    : 'Die Datei lässt sich nicht als Logo verwenden. Nimm PNG, JPG, WebP oder SVG.';
+
+  async function logoSetzen(s, datei, li) {
+    try {
+      s.logo = await logoVerarbeiten(datei);
+      if (li) zeileFuellen(li, s);
+      geaendert({ liste: !li });
+    } catch (err) {
+      toast(logoFehlerText(err));
+    }
+  }
+
+  async function sponsorenAusDateien(dateien) {
+    let neu = 0, letzte = null;
+    for (const f of dateien) {
+      try {
+        const logo = await logoVerarbeiten(f);
+        const s = { id: neueId(), name: '', text: '', logo, hintergrund: 'weiss', aktiv: true };
+        daten.sponsoren.liste.push(s);
+        neu += 1;
+        letzte = s.id;
+      } catch (err) {
+        toast(`${f.name}: ${logoFehlerText(err)}`);
+      }
+    }
+    if (!neu) return;
+    offen.add(letzte);
+    geaendert({ liste: true, fokus: { id: letzte, sel: '.f-name' } });
+    toast(neu === 1 ? 'Sponsor ist drin und läuft schon mit. Gib ihm noch einen Namen, wenn du magst.' : `${neu} Sponsoren sind drin und laufen schon mit.`);
+  }
+
+  $('sp-neu').addEventListener('click', () => $('sp-dateien').click());
+  $('sp-dateien').addEventListener('change', (e) => {
+    const dateien = [...e.target.files];
+    e.target.value = '';
+    if (dateien.length) sponsorenAusDateien(dateien);
+  });
+  $('sp-neu-ohne').addEventListener('click', () => {
+    const s = { id: neueId(), name: '', text: '', logo: '', hintergrund: 'weiss', aktiv: false };
+    daten.sponsoren.liste.push(s);
+    offen.add(s.id);
+    geaendert({ liste: true, fokus: { id: s.id, sel: '.f-name' } });
+    toast('Der neue Sponsor ist noch ausgeschaltet. Schalte ihn ein, sobald er fertig ist.');
+  });
+
+  /* ---------------- Facecam ---------------- */
+  function facecamAnzeigen() {
+    const f = daten.facecam;
+    if (document.activeElement !== $('fc-name')) $('fc-name').value = f.name;
+    $('fc-blinzeln').checked = f.blinzeln;
+    $('fc-lauflicht').checked = f.lauflicht;
+  }
+  $('fc-name').addEventListener('input', (e) => { daten.facecam.name = e.target.value.slice(0, 28); geaendert(); });
+  $('fc-blinzeln').addEventListener('change', (e) => { daten.facecam.blinzeln = e.target.checked; geaendert(); });
+  $('fc-lauflicht').addEventListener('change', (e) => { daten.facecam.lauflicht = e.target.checked; geaendert(); });
+  $('fc-intro').addEventListener('click', () => {
+    daten.facecam.befehl = { typ: 'intro', zeit: Date.now() };
+    geaendert();
+    toast(ordner ? 'Das Intro läuft jetzt im Stream.' : 'Das Intro läuft in der Vorschau. Im Stream erst, wenn der Ordner verbunden ist.');
+  });
+
+  /* ---------------- Screens ---------------- */
+  const SZENEN_INFO = { start: ['Starting-Screen', 'starting.html'], pause: ['Pause-Screen', 'pause.html'], offline: ['Offline-Screen', 'offline.html'] };
+  let screenWahl = 'start';
+
+  const uhrzeitKurz = (ts) => new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  function dauerText(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sek = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sek}` : `${m}:${sek}`;
+  }
+
+  function screenStatus() {
+    if (screenWahl === 'offline') return;
+    const z = daten.szenen[screenWahl];
+    let t;
+    if (!z.ziel) t = 'Kein Countdown aktiv. Der Kasten mit der Zeit ist ausgeblendet.';
+    else {
+      const rest = z.ziel - Date.now();
+      t = rest > 0 ? `Läuft noch ${dauerText(rest)} (bis ${uhrzeitKurz(z.ziel)} Uhr).` : 'Abgelaufen. Der Screen zeigt jetzt „Jeden Moment“.';
+    }
+    $('sc-status').textContent = t;
+    $('sc-aus').disabled = !z.ziel;
+  }
+
+  function screensAnzeigen() {
+    const z = daten.szenen[screenWahl];
+    $('sc-ueberschrift').textContent = SZENEN_INFO[screenWahl][0];
+    for (const r of document.querySelectorAll('input[name="sc-wahl"]')) r.checked = r.value === screenWahl;
+    $('sc-titel').placeholder = SZENEN_STANDARD[screenWahl].titel;
+    if (document.activeElement !== $('sc-titel')) $('sc-titel').value = z.titel;
+    if (document.activeElement !== $('sc-text')) $('sc-text').value = z.text;
+    $('sc-countdown').hidden = screenWahl === 'offline';
+    $('sc-offline').hidden = screenWahl !== 'offline';
+    if (document.activeElement !== $('sc-naechster')) $('sc-naechster').value = daten.szenen.offline.naechster;
+    if (document.activeElement !== $('sc-fuss')) $('sc-fuss').value = daten.szenen.fusszeile;
+    screenStatus();
+  }
+
+  function szeneVorschauLaden() {
+    const f = $('frame-szene');
+    const datei = SZENEN_INFO[screenWahl][1];
+    if (!(f.getAttribute('src') || '').startsWith(datei)) f.src = datei + '?vorschau=1';
+    else vorschauIntro('frame-szene');
+  }
+
+  for (const r of document.querySelectorAll('input[name="sc-wahl"]')) {
+    r.addEventListener('change', (e) => { screenWahl = e.target.value; screensAnzeigen(); szeneVorschauLaden(); });
+  }
+  $('sc-titel').addEventListener('input', (e) => { daten.szenen[screenWahl].titel = e.target.value.slice(0, 32); geaendert(); });
+  $('sc-text').addEventListener('input', (e) => { daten.szenen[screenWahl].text = e.target.value.slice(0, 90); geaendert(); });
+  $('sc-naechster').addEventListener('input', (e) => { daten.szenen.offline.naechster = e.target.value.slice(0, 40); geaendert(); });
+  $('sc-fuss').addEventListener('input', (e) => { daten.szenen.fusszeile = e.target.value.slice(0, 60); geaendert(); });
+  $('sc-starten').addEventListener('click', () => {
+    const m = klemmen(parseInt($('sc-minuten').value, 10) || 5, 1, 600);
+    $('sc-minuten').value = m;
+    daten.szenen[screenWahl].ziel = Date.now() + m * 60000;
+    geaendert();
+    screenStatus();
+    toast(`Der Countdown läuft: ${m} ${m === 1 ? 'Minute' : 'Minuten'}.`);
+  });
+  $('sc-bis').addEventListener('click', () => {
+    const v = $('sc-uhrzeit').value;
+    if (!/^\d{1,2}:\d{2}/.test(v)) { toast('Gib zuerst eine Uhrzeit ein, zum Beispiel 19:00.'); $('sc-uhrzeit').focus(); return; }
+    const [h, m] = v.split(':').map(Number);
+    const ziel = new Date();
+    ziel.setHours(h, m, 0, 0);
+    if (ziel.getTime() <= Date.now()) ziel.setDate(ziel.getDate() + 1);
+    daten.szenen[screenWahl].ziel = ziel.getTime();
+    geaendert();
+    screenStatus();
+    toast(`Der Countdown läuft bis ${uhrzeitKurz(ziel.getTime())} Uhr.`);
+  });
+  $('sc-aus').addEventListener('click', () => { daten.szenen[screenWahl].ziel = 0; geaendert(); screenStatus(); });
+
+  /* ---------------- Twitch-Panels ---------------- */
+  const SYMBOLE = {
+    info: 'M8 2.5H16L21.5 8V16L16 21.5H8L2.5 16V8Z M12 10.5V17 M12 6.6V8.4',
+    team: 'M12.2 8A3.2 3.2 0 1 1 5.8 8A3.2 3.2 0 1 1 12.2 8Z M2.5 20.5V17.5L5.5 14H12.5L15.5 17.5V20.5 M19.4 7.2A2.6 2.6 0 1 1 14.2 7.2A2.6 2.6 0 1 1 19.4 7.2Z M16 12.5H19.2L21.5 15.2V18.5',
+    kalender: 'M3.5 5.5H20.5V20.5H3.5Z M3.5 10H20.5 M8 3V7.5 M16 3V7.5 M7 14H9 M11 14H13 M15 14H17 M7 17.5H9 M11 17.5H13',
+    fadenkreuz: 'M19 12A7 7 0 1 1 5 12A7 7 0 1 1 19 12Z M12 1.5V7 M12 17V22.5 M1.5 12H7 M17 12H22.5 M12 11.1V12.9',
+    chat: 'M3 4.5H21V16H11.5L6.5 20.5V16H3Z M7.5 10.3H9.3 M11.1 10.3H12.9 M14.7 10.3H16.5',
+    teilen: 'M8.5 12A2.5 2.5 0 1 1 3.5 12A2.5 2.5 0 1 1 8.5 12Z M20.5 5.5A2.5 2.5 0 1 1 15.5 5.5A2.5 2.5 0 1 1 20.5 5.5Z M20.5 18.5A2.5 2.5 0 1 1 15.5 18.5A2.5 2.5 0 1 1 20.5 18.5Z M8.2 10.8L15.8 6.7 M8.2 13.2L15.8 17.3',
+    stern: 'M12 3L14.35 9.26L21.04 9.56L15.8 13.74L17.58 20.19L12 16.5L6.42 20.19L8.2 13.74L2.96 9.56L9.65 9.26Z',
+    schild: 'M12 2.5L20 5.5V12L12 21.5L4 12V5.5Z M8.3 11.6L10.9 14.2L15.9 9',
+    konsole: 'M2.5 4.5H21.5V19.5H2.5Z M6.5 9L10 12L6.5 15 M12 15.5H17.5',
+    monitor: 'M2.5 4H21.5V16H2.5Z M8 20.5H16 M12 16V20.5',
+    herz: 'M12 20.5L3 11.5V7L6.5 3.5H9.5L12 6L14.5 3.5H17.5L21 7V11.5Z',
+    shirt: 'M8.5 3L3 5.5L1.5 11L5.5 12V21H18.5V12L22.5 11L21 5.5L15.5 3C15 5 13.7 6.2 12 6.2C10.3 6.2 9 5 8.5 3Z',
+    brief: 'M2.5 5H21.5V19H2.5Z M2.5 5.5L12 13L21.5 5.5'
+  };
+  const SYMBOL_NAMEN = { info: 'Info', team: 'Team', kalender: 'Kalender', fadenkreuz: 'Fadenkreuz', chat: 'Chat', teilen: 'Teilen', stern: 'Stern', schild: 'Schild', konsole: 'Befehle', monitor: 'Bildschirm', herz: 'Herz', shirt: 'Shirt', brief: 'Brief', ohne: 'Ohne' };
+  const VORLAGEN = [
+    { titel: 'Über uns', symbol: 'info' }, { titel: 'Team', symbol: 'team' }, { titel: 'Streamplan', symbol: 'kalender' },
+    { titel: 'Matches', symbol: 'fadenkreuz' }, { titel: 'Discord', symbol: 'chat' }, { titel: 'Socials', symbol: 'teilen' },
+    { titel: 'Sponsoren', symbol: 'stern' }, { titel: 'Regeln', symbol: 'schild' }, { titel: 'Befehle', symbol: 'konsole' },
+    { titel: 'Setup', symbol: 'monitor' }, { titel: 'Unterstützen', symbol: 'herz' }, { titel: 'Merch', symbol: 'shirt' },
+    { titel: 'Kontakt', symbol: 'brief' }
+  ];
+  const slug = (t) => (String(t).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')) || 'panel';
+
+  const PB = 640, PH = 200, PS = 26;
+
+  async function schriftBereit() {
+    await Promise.all([document.fonts.load('800 60px "PO Condensed"'), document.fonts.load('600 30px "PO Condensed"')]);
+  }
+
+  function emblemZeichnen(ctx, x, y, hoehe, farbe) {
+    const [x0, y0, , y1] = PO_LOGO.emblemBox;
+    const s = hoehe / (y1 - y0);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.translate(-x0, -y0);
+    ctx.fillStyle = farbe;
+    ctx.fill(new Path2D(PO_LOGO.koerper));
+    for (const a of PO_LOGO.augen) ctx.fill(new Path2D(a));
+    ctx.restore();
+  }
+
+  function grundplatte(ctx) {
+    ctx.clearRect(0, 0, PB, PH);
+    ctx.save();
+    ctx.clip(new Path2D(`M${PS} 0H${PB}V${PH - PS}L${PB - PS} ${PH}H0V${PS}Z`));
+    const g = ctx.createLinearGradient(0, 0, PB, PH);
+    g.addColorStop(0, '#F35C00');
+    g.addColorStop(1, '#CC4700');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, PB, PH);
+    ctx.globalAlpha = 0.11;
+    emblemZeichnen(ctx, 446, -48, 300, '#000');
+    ctx.globalAlpha = 1;
+  }
+
+  function titelZeichnen(ctx, text, x, mitteY, maxBreite, maxGroesse, minGroesse) {
+    const t = String(text || '').toUpperCase();
+    ctx.letterSpacing = '1px';
+    let g = maxGroesse;
+    for (; g > minGroesse; g -= 2) {
+      ctx.font = `800 ${g}px "PO Condensed"`;
+      if (ctx.measureText(t).width <= maxBreite) break;
+    }
+    ctx.font = `800 ${g}px "PO Condensed"`;
+    const versal = g * 0.711, abstand = Math.round(g * 0.2) + 6, dicke = 6;
+    const basis = Math.round(mitteY - (abstand + dicke / 2 - versal) / 2);
+    ctx.fillStyle = '#000';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(t, x, basis);
+    const breite = Math.min(maxBreite, ctx.measureText(t).width);
+    const ly = basis + abstand, x1 = x + Math.max(breite, 96);
+    ctx.beginPath();
+    ctx.moveTo(x, ly - dicke / 2);
+    ctx.lineTo(x1 - 36, ly - dicke / 2);
+    ctx.lineTo(x1, ly);
+    ctx.lineTo(x1 - 36, ly + dicke / 2);
+    ctx.lineTo(x, ly + dicke / 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  async function panelZeichnen(canvas, { titel, symbol }) {
+    await schriftBereit();
+    canvas.width = PB; canvas.height = PH;
+    const ctx = canvas.getContext('2d');
+    grundplatte(ctx);
+    let x = 40;
+    if (symbol && SYMBOLE[symbol]) {
+      ctx.fillStyle = '#000';
+      ctx.fill(new Path2D('M46 34H158V166H24V56Z'));
+      const groesse = 72, s = groesse / 24;
+      ctx.save();
+      ctx.translate(91 - groesse / 2, 100 - groesse / 2);
+      ctx.scale(s, s);
+      ctx.strokeStyle = '#F35C00';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = 8;
+      ctx.lineCap = 'butt';
+      ctx.stroke(new Path2D(SYMBOLE[symbol]));
+      ctx.restore();
+      x = 188;
+    }
+    titelZeichnen(ctx, titel, x, 100, PB - x - 40, 72, 40);
+    ctx.restore();
+  }
+
+  function bildLaden(src) {
+    return new Promise((ok, fehler) => {
+      const img = new Image();
+      img.onload = () => ok(img);
+      img.onerror = () => fehler(new Error('bild'));
+      img.src = src;
+    });
+  }
+
+  async function sponsorPanelZeichnen(canvas, s, label) {
+    await schriftBereit();
+    canvas.width = PB; canvas.height = PH;
+    const ctx = canvas.getContext('2d');
+    grundplatte(ctx);
+    const tx = 24, ty = 24, tw = 300, th = 152, ts = 22;
+    const kachel = new Path2D(`M${tx + ts} ${ty}H${tx + tw}V${ty + th}H${tx}V${ty + ts}Z`);
+    if (s.hintergrund !== 'ohne') { ctx.fillStyle = s.hintergrund === 'schwarz' ? '#000' : '#fff'; ctx.fill(kachel); }
+    if (s.logo) {
+      try {
+        const img = await bildLaden(s.logo);
+        const iw = img.naturalWidth || 300, ih = img.naturalHeight || 150, rand = 20;
+        const f = Math.min((tw - rand * 2) / iw, (th - rand * 2) / ih);
+        const w = iw * f, h = ih * f;
+        ctx.save();
+        ctx.clip(kachel);
+        ctx.drawImage(img, tx + (tw - w) / 2, ty + (th - h) / 2, w, h);
+        ctx.restore();
+      } catch (e) { /* Logo fehlt, Panel trotzdem zeichnen */ }
+    }
+    const x = 350, maxB = PB - x - 34;
+    const name = String(s.name || '').trim();
+    const beschriftung = String(label || '').trim() || 'Sponsor';
+    if (name) {
+      ctx.fillStyle = '#000';
+      ctx.letterSpacing = '3px';
+      ctx.font = '600 25px "PO Condensed"';
+      ctx.fillText(beschriftung.toUpperCase(), x, 66);
+      titelZeichnen(ctx, name, x, 122, maxB, 62, 28);
+    } else {
+      titelZeichnen(ctx, beschriftung, x, 100, maxB, 62, 28);
+    }
+    ctx.restore();
+  }
+
+  function pngSpeichern(canvas, dateiname) {
+    try {
+      canvas.toBlob((b) => {
+        if (!b) { toast('Das Panel ließ sich nicht speichern. Versuch es noch einmal.'); return; }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = dateiname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }, 'image/png');
+    } catch (e) {
+      toast('Mit diesem Logo lässt sich das Panel nicht speichern. Lad das Logo als PNG hoch und versuch es noch einmal.');
+    }
+  }
+
+  /* Hochkant-Panel: bis zu drei Personen als Fotos, ohne Namen und Rollen */
+  const HB = 640, HH = 960;
+
+  function passendeGroesse(ctx, text, gewicht, start, min, maxBreite) {
+    let g = start;
+    for (; g > min; g -= 2) {
+      ctx.font = `${gewicht} ${g}px "PO Condensed"`;
+      if (ctx.measureText(text).width <= maxBreite) break;
+    }
+    ctx.font = `${gewicht} ${g}px "PO Condensed"`;
+    return g;
+  }
+
+  function wortmarkeZeichnen(ctx, cx, y, hoehe, farbe) {
+    const [x0, y0, x1, y1] = PO_LOGO.wortBox;
+    const s = hoehe / (y1 - y0), w = (x1 - x0) * s;
+    ctx.save();
+    ctx.translate(cx - w / 2, y);
+    ctx.scale(s, s);
+    ctx.translate(-x0, -y0);
+    ctx.fillStyle = farbe;
+    ctx.fill(new Path2D(PO_LOGO.wort), 'evenodd');
+    ctx.restore();
+  }
+
+  function silhouette(ctx, cx, unten, hoehe, farbe) {
+    const s = hoehe / 130;
+    ctx.save();
+    ctx.translate(cx - 50 * s, unten - hoehe);
+    ctx.scale(s, s);
+    ctx.fillStyle = farbe;
+    ctx.beginPath();
+    ctx.ellipse(50, 30, 17, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fill(new Path2D('M50 54C31 54 15 61 10 79L4 130H96L90 79C85 61 69 54 50 54Z'));
+    ctx.restore();
+  }
+
+  // Plätze für freigestellte Fotos: wie ein Teamfoto, die erste Person steht vorne
+  const GRUPPE = {
+    1: [{ cx: 320, unten: 930, b: 560, h: 760, name: 'Mitte' }],
+    2: [{ cx: 205, unten: 905, b: 370, h: 690, name: 'links' }, { cx: 435, unten: 905, b: 370, h: 690, name: 'rechts' }],
+    3: [
+      { cx: 320, unten: 935, b: 340, h: 670, vorn: true, name: 'vorne in der Mitte' },
+      { cx: 148, unten: 845, b: 300, h: 575, name: 'hinten links' },
+      { cx: 492, unten: 845, b: 300, h: 575, name: 'hinten rechts' }
+    ]
+  };
+
+  const istGruppe = (liste) => liste.every((x) => !x.bild || x.freigestellt);
+
+  function gruppeZeichnen(ctx, liste, bilder) {
+    const reihe = GRUPPE[liste.length].map((pl, i) => ({ pl, p: liste[i], bild: bilder[i] }))
+      .sort((a, b) => (a.pl.vorn ? 1 : 0) - (b.pl.vorn ? 1 : 0));
+    for (const { pl, p, bild } of reihe) {
+      const zoom = (p.zoom || 100) / 100, hoch = ((p.hoehe || 0) / 100) * pl.h;
+      ctx.save();
+      if (liste.length === 3 && !pl.vorn) ctx.filter = 'brightness(0.8)';
+      if (bild) {
+        const iw = bild.naturalWidth || 1, ih = bild.naturalHeight || 1;
+        const s = Math.min((pl.b * zoom) / iw, (pl.h * zoom) / ih);
+        const w = iw * s, h = ih * s;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = 30;
+        ctx.drawImage(bild, pl.cx - w / 2, pl.unten - h - hoch, w, h);
+      } else {
+        silhouette(ctx, pl.cx, pl.unten - hoch, pl.h * 0.78 * zoom, 'rgba(0, 0, 0, 0.6)');
+      }
+      ctx.restore();
+    }
+  }
+
+  // Fotos mit Hintergrund: schräge Bildstreifen nebeneinander
+  function streifenZeichnen(ctx, liste, bilder) {
+    const n = liste.length, oben = 92, unten = 880, luecke = 10, dx = n > 1 ? 70 : 0;
+    const breite = (592 - luecke * (n - 1)) / n, bh = unten - oben;
+    liste.forEach((p, i) => {
+      const lo = 24 + dx / 2 + i * (breite + luecke), ro = lo + breite;
+      const form = n > 1
+        ? new Path2D(`M${lo} ${oben}H${ro}L${ro - dx} ${unten}H${lo - dx}Z`)
+        : new Path2D(`M48 ${oben}H616V${unten}H24V${oben + 24}Z`);
+      const bx = n > 1 ? lo - dx : 24, bw = n > 1 ? breite + dx : 592;
+      ctx.save();
+      ctx.clip(form);
+      const g = ctx.createLinearGradient(0, oben, 0, unten);
+      g.addColorStop(0, '#3A1A08');
+      g.addColorStop(1, '#000');
+      ctx.fillStyle = g;
+      ctx.fillRect(bx, oben, bw, bh);
+      const bild = bilder[i];
+      const zoom = (p.zoom || 100) / 100, hoch = ((p.hoehe || 0) / 100) * bh;
+      if (bild) {
+        const iw = bild.naturalWidth || 1, ih = bild.naturalHeight || 1;
+        const s = (p.freigestellt ? Math.min((bw * 0.95) / iw, (bh * 0.9) / ih) : Math.max(bw / iw, bh / ih)) * zoom;
+        const w = iw * s, h = ih * s;
+        const y = p.freigestellt ? unten - h - hoch : oben + (bh - h) * 0.22 - hoch;
+        ctx.drawImage(bild, bx + (bw - w) / 2, y, w, h);
+      } else {
+        silhouette(ctx, bx + bw / 2, unten - hoch, bh * 0.7 * zoom, 'rgba(243, 92, 0, 0.35)');
+      }
+      ctx.restore();
+    });
+  }
+
+  async function personenPanelZeichnen(canvas, p, sponsorListe) {
+    await schriftBereit();
+    canvas.width = HB; canvas.height = HH;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, HB, HH);
+    ctx.save();
+    ctx.clip(new Path2D(`M${PS} 0H${HB}V${HH - PS}L${HB - PS} ${HH}H0V${PS}Z`));
+    const g = ctx.createLinearGradient(0, 0, HB, HH);
+    g.addColorStop(0, '#F35C00');
+    g.addColorStop(1, '#CC4700');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, HB, HH);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.07)';
+    ctx.fill(new Path2D('M430 0H560L250 960H120Z'));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+    ctx.fill(new Path2D('M610 0H660L350 960H300Z'));
+    const [ex0, ey0, ex1, ey1] = PO_LOGO.emblemBox;
+    const eh = 520, ew = (eh * (ex1 - ex0)) / (ey1 - ey0);
+    ctx.globalAlpha = 0.12;
+    emblemZeichnen(ctx, (HB - ew) / 2, 96, eh, '#000');
+    ctx.globalAlpha = 1;
+    wortmarkeZeichnen(ctx, HB / 2, 34, 30, '#000');
+
+    const liste = (p.liste || []).slice(0, 3);
+    const bilder = await Promise.all(liste.map((x) => (x.bild ? bildLaden(x.bild).catch(() => null) : null)));
+    if (liste.length) {
+      if (istGruppe(liste)) gruppeZeichnen(ctx, liste, bilder);
+      else streifenZeichnen(ctx, liste, bilder);
+    }
+
+    const f = ctx.createLinearGradient(0, 600, 0, HH);
+    f.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    f.addColorStop(0.5, 'rgba(0, 0, 0, 0.86)');
+    f.addColorStop(1, '#000');
+    ctx.fillStyle = f;
+    ctx.fillRect(0, 600, HB, HH - 600);
+
+    const sponsoren = p.sponsorleiste ? (sponsorListe || []).filter((s) => s.aktiv && s.logo).slice(0, 4) : [];
+    const th = 60, leiste = sponsoren.length ? th + 30 : 0;
+    const titel = (String(p.titel || '').trim() || 'Team').toUpperCase();
+    ctx.letterSpacing = '2px';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    passendeGroesse(ctx, titel, 800, 230, 80, 584);
+    ctx.fillStyle = '#F35C00';
+    ctx.fillText(titel, HB / 2, HH - 46 - leiste);
+    ctx.textAlign = 'start';
+
+    if (sponsoren.length) {
+      const luecke = 10, tb = Math.min(170, (560 - luecke * (sponsoren.length - 1)) / sponsoren.length);
+      let x = (HB - (tb * sponsoren.length + luecke * (sponsoren.length - 1))) / 2;
+      const y = HH - 40 - th;
+      const logos = await Promise.all(sponsoren.map((s) => bildLaden(s.logo).catch(() => null)));
+      sponsoren.forEach((s, i) => {
+        const k = 10, kachel = new Path2D(`M${x + k} ${y}H${x + tb}V${y + th}H${x}V${y + k}Z`);
+        if (s.hintergrund === 'ohne') {
+          const og = ctx.createLinearGradient(x, y, x + tb, y + th);
+          og.addColorStop(0, '#F35C00');
+          og.addColorStop(1, '#CC4700');
+          ctx.fillStyle = og;
+        } else {
+          ctx.fillStyle = s.hintergrund === 'schwarz' ? '#161616' : '#fff';
+        }
+        ctx.fill(kachel);
+        const logo = logos[i];
+        if (logo) {
+          const iw = logo.naturalWidth || 300, ih = logo.naturalHeight || 150, r = 9;
+          const sk = Math.min((tb - r * 2) / iw, (th - r * 2) / ih);
+          ctx.save();
+          ctx.clip(kachel);
+          ctx.drawImage(logo, x + (tb - iw * sk) / 2, y + (th - ih * sk) / 2, iw * sk, ih * sk);
+          ctx.restore();
+        }
+        x += tb + luecke;
+      });
+    }
+    ctx.restore();
+  }
+
+  const panel = { art: 'personen', titel: VORLAGEN[0].titel, symbol: VORLAGEN[0].symbol, sponsorId: null, label: '' };
+  let panelTimer = 0;
+  let aktiverTab = 'sponsoren';
+
+  function panelVorschau() {
+    clearTimeout(panelTimer);
+    if (aktiverTab === 'panels') {
+      const modus = panel.art === 'personen' ? 'hochkant' : 'panel';
+      const b = $('buehne');
+      if (b.dataset.modus !== modus) { b.dataset.modus = modus; buehneAnpassen(); buehneInfo(); }
+    }
+    panelTimer = setTimeout(async () => {
+      const c = $('panel-leinwand');
+      const s = panel.art === 'sponsor' ? sponsorFinden(panel.sponsorId) : null;
+      if (panel.art === 'personen') await personenPanelZeichnen(c, daten.personen, daten.sponsoren.liste);
+      else if (s) await sponsorPanelZeichnen(c, s, panel.label);
+      else await panelZeichnen(c, { titel: panel.titel, symbol: panel.symbol });
+    }, 60);
+  }
+
+  function fotoAnzeigen(li, p) {
+    const img = li.querySelector('.foto img'), ohne = li.querySelector('.foto .ohne-logo');
+    if (p.bild) { img.src = p.bild; img.hidden = false; ohne.hidden = true; }
+    else { img.removeAttribute('src'); img.hidden = true; ohne.hidden = false; }
+    li.querySelector('.foto-weg').hidden = !p.bild;
+    li.querySelector('.p-art').textContent = !p.bild ? 'Platzhalter' : p.freigestellt ? 'Ohne Hintergrund' : 'Mit Hintergrund';
+  }
+
+  function personenAnzeigen(fokus) {
+    const ul = $('ps-liste');
+    ul.textContent = '';
+    const liste = daten.personen.liste, n = liste.length, gruppe = istGruppe(liste);
+    liste.forEach((p, i) => {
+      const li = $('vorlage-person').content.firstElementChild.cloneNode(true);
+      li.dataset.id = p.id;
+      li.querySelector('.p-titel').textContent = `Person ${i + 1}`;
+      li.querySelector('.p-platz').textContent = gruppe ? GRUPPE[n][i].name : `Streifen ${i + 1}`;
+      li.querySelector('.p-zoom').value = p.zoom;
+      li.querySelector('.p-hoehe').value = p.hoehe;
+      fotoAnzeigen(li, p);
+      li.querySelector('.hoch').disabled = i === 0;
+      li.querySelector('.runter').disabled = i === n - 1;
+      li.querySelector('.weg').setAttribute('aria-label', `Person ${i + 1} entfernen`);
+      ul.appendChild(li);
+    });
+    $('ps-leer').hidden = n > 0;
+    $('ps-neu').disabled = n >= 3;
+    $('ps-neu').textContent = n >= 3 ? 'Drei Personen sind das Maximum' : 'Person hinzufügen';
+    $('ps-speichern').disabled = n === 0;
+    $('ps-sponsoren').checked = daten.personen.sponsorleiste;
+    if (document.activeElement !== $('ps-titel')) $('ps-titel').value = daten.personen.titel;
+    if (fokus) {
+      const li = ul.querySelector(`[data-id="${CSS.escape(fokus.id)}"]`);
+      let el = li && li.querySelector(fokus.sel);
+      if (el && el.disabled) el = li.querySelector(fokus.sel === '.hoch' ? '.runter' : '.hoch');
+      if (el && !el.disabled) el.focus();
+    }
+  }
+
+  // Erkennt freigestellte Fotos (durchsichtiger Hintergrund), schneidet leere Ränder ab und verkleinert
+  async function fotoVerarbeiten(datei) {
+    if (!/^image\//.test(datei.type) && !/\.(png|jpe?g|webp|gif|svg)$/i.test(datei.name)) throw new Error('kein-bild');
+    if (datei.size > 25 * 1024 * 1024) throw new Error('zu-gross');
+    const url = URL.createObjectURL(datei);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const w0 = img.naturalWidth || 800, h0 = img.naturalHeight || 1000;
+      const f = Math.min(1, 1600 / Math.max(w0, h0));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w0 * f));
+      c.height = Math.max(1, Math.round(h0 * f));
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      let durchsichtig = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] < 200) durchsichtig++;
+      const freigestellt = durchsichtig / (c.width * c.height) > 0.03;
+      const b = freigestellt ? sichtbarerBereich(ctx, c.width, c.height) : { x: 0, y: 0, w: c.width, h: c.height };
+      const s = Math.min(1, 720 / b.h, 640 / b.w);
+      const aus = document.createElement('canvas');
+      aus.width = Math.max(1, Math.round(b.w * s));
+      aus.height = Math.max(1, Math.round(b.h * s));
+      const o = aus.getContext('2d');
+      o.imageSmoothingQuality = 'high';
+      o.drawImage(c, b.x, b.y, b.w, b.h, 0, 0, aus.width, aus.height);
+      let bild = aus.toDataURL('image/webp', 0.86);
+      if (!bild.startsWith('data:image/webp')) bild = freigestellt ? aus.toDataURL('image/png') : aus.toDataURL('image/jpeg', 0.88);
+      return { bild, freigestellt };
+    } catch (err) {
+      if (err && err.message === 'zu-gross') throw err;
+      throw new Error('kein-bild');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  const personFinden = (id) => daten.personen.liste.find((p) => p.id === id);
+
+  function personenGeaendert(opt) {
+    geaendert();
+    if (opt && opt.neuZeichnen) personenAnzeigen(opt.fokus);
+    panel.art = 'personen';
+    vorlagenMarkieren();
+    panelVorschau();
+  }
+
+  async function fotoSetzen(p, datei) {
+    try {
+      const { bild, freigestellt } = await fotoVerarbeiten(datei);
+      Object.assign(p, { bild, freigestellt, zoom: 100, hoehe: 0 });
+      personenGeaendert({ neuZeichnen: true, fokus: { id: p.id, sel: '.foto-waehlen' } });
+    } catch (err) {
+      toast(err && err.message === 'zu-gross' ? 'Das Foto ist größer als 25 MB. Nimm eine kleinere Datei.' : 'Die Datei lässt sich nicht als Foto verwenden. Nimm PNG, JPG oder WebP.');
+    }
+  }
+
+  function personenOberflaecheBauen() {
+    const karte = $('ps-karte');
+    const zeigen = () => { if (panel.art !== 'personen') { panel.art = 'personen'; vorlagenMarkieren(); panelVorschau(); } };
+    karte.addEventListener('focusin', zeigen);
+    karte.addEventListener('pointerdown', zeigen);
+    $('ps-titel').addEventListener('input', (e) => { daten.personen.titel = e.target.value.slice(0, 18); personenGeaendert(); });
+    $('ps-sponsoren').addEventListener('change', (e) => { daten.personen.sponsorleiste = e.target.checked; personenGeaendert(); });
+    $('ps-neu').addEventListener('click', () => {
+      if (daten.personen.liste.length >= 3) return;
+      const p = { id: neueId(), bild: '', freigestellt: true, zoom: 100, hoehe: 0 };
+      daten.personen.liste.push(p);
+      personenGeaendert({ neuZeichnen: true, fokus: { id: p.id, sel: '.foto-waehlen' } });
+    });
+    $('ps-speichern').addEventListener('click', async () => {
+      const c = document.createElement('canvas');
+      await personenPanelZeichnen(c, daten.personen, daten.sponsoren.liste);
+      pngSpeichern(c, `panel-${slug(daten.personen.titel || 'team')}-hochkant.png`);
+    });
+    const ul = $('ps-liste');
+    ul.addEventListener('input', (e) => {
+      const li = e.target.closest('.person');
+      const p = li && personFinden(li.dataset.id);
+      if (!p) return;
+      if (e.target.classList.contains('p-zoom')) p.zoom = klemmen(Number(e.target.value) || 100, 60, 160);
+      else if (e.target.classList.contains('p-hoehe')) p.hoehe = klemmen(Number(e.target.value) || 0, -30, 30);
+      else return;
+      personenGeaendert();
+    });
+    ul.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('p-datei')) return;
+      const li = e.target.closest('.person');
+      const p = li && personFinden(li.dataset.id);
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (p && f) fotoSetzen(p, f);
+    });
+    ul.addEventListener('click', (e) => {
+      const k = e.target.closest('button');
+      const li = k && k.closest('.person');
+      const p = li && personFinden(li.dataset.id);
+      if (!p) return;
+      const liste = daten.personen.liste, i = liste.indexOf(p);
+      if (k.classList.contains('foto-waehlen')) li.querySelector('.p-datei').click();
+      else if (k.classList.contains('foto-weg')) { Object.assign(p, { bild: '', freigestellt: true, zoom: 100, hoehe: 0 }); personenGeaendert({ neuZeichnen: true, fokus: { id: p.id, sel: '.foto-waehlen' } }); }
+      else if (k.classList.contains('hoch') && i > 0) { [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]]; personenGeaendert({ neuZeichnen: true, fokus: { id: p.id, sel: '.hoch' } }); }
+      else if (k.classList.contains('runter') && i < liste.length - 1) { [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]]; personenGeaendert({ neuZeichnen: true, fokus: { id: p.id, sel: '.runter' } }); }
+      else if (k.classList.contains('weg')) {
+        liste.splice(i, 1);
+        personenGeaendert({ neuZeichnen: true });
+        toast(`Person ${i + 1} ist entfernt.`, 'Rückgängig', () => {
+          if (daten.personen.liste.length >= 3) return;
+          daten.personen.liste.splice(Math.min(i, daten.personen.liste.length), 0, p);
+          personenGeaendert({ neuZeichnen: true });
+        });
+      }
+    });
+    ablageZiel(ul, (e) => e.target.closest('.foto-spalte'), (z, dateien) => {
+      const li = z.closest('.person');
+      const p = li && personFinden(li.dataset.id);
+      if (p && dateien[0]) fotoSetzen(p, dateien[0]);
+    });
+  }
+
+  function vorlagenMarkieren() {
+    for (const b of $('pn-vorlagen').children) {
+      b.setAttribute('aria-pressed', String(panel.art === 'standard' && b.dataset.titel === panel.titel && b.dataset.symbol === panel.symbol));
+    }
+  }
+
+  function panelOberflaecheBauen() {
+    const box = $('pn-vorlagen');
+    for (const v of VORLAGEN) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = v.titel;
+      b.dataset.titel = v.titel;
+      b.dataset.symbol = v.symbol;
+      box.appendChild(b);
+    }
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('.chip');
+      if (!b) return;
+      Object.assign(panel, { art: 'standard', titel: b.dataset.titel, symbol: b.dataset.symbol });
+      $('pn-titel').value = panel.titel;
+      for (const r of $('pn-symbole').querySelectorAll('input')) r.checked = r.value === panel.symbol;
+      vorlagenMarkieren();
+      panelVorschau();
+    });
+    const wahl = $('pn-symbole');
+    for (const [key, name] of Object.entries(SYMBOL_NAMEN)) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio'; input.name = 'pn-symbol'; input.value = key;
+      input.setAttribute('aria-label', name);
+      const span = document.createElement('span');
+      span.title = name;
+      if (SYMBOLE[key]) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const p = document.createElementNS(ns, 'path');
+        p.setAttribute('d', SYMBOLE[key]);
+        svg.appendChild(p);
+        span.appendChild(svg);
+      } else {
+        span.textContent = 'Ohne';
+      }
+      label.append(input, span);
+      wahl.appendChild(label);
+    }
+    wahl.addEventListener('change', (e) => {
+      panel.symbol = e.target.value;
+      panel.art = 'standard';
+      vorlagenMarkieren();
+      panelVorschau();
+    });
+    $('pn-titel').value = panel.titel;
+    for (const r of wahl.querySelectorAll('input')) r.checked = r.value === panel.symbol;
+    $('pn-titel').addEventListener('input', (e) => { panel.titel = e.target.value; panel.art = 'standard'; vorlagenMarkieren(); panelVorschau(); });
+    $('pn-titel').addEventListener('focus', () => { if (panel.art !== 'standard') { panel.art = 'standard'; vorlagenMarkieren(); panelVorschau(); } });
+    $('pn-label').addEventListener('input', (e) => { panel.label = e.target.value; if (panel.art === 'sponsor') panelVorschau(); });
+    $('pn-speichern').addEventListener('click', async () => {
+      const c = document.createElement('canvas');
+      await panelZeichnen(c, { titel: panel.titel, symbol: panel.symbol });
+      pngSpeichern(c, `panel-${slug(panel.titel)}.png`);
+    });
+    $('pn-sponsoren').addEventListener('click', async (e) => {
+      const k = e.target.closest('button');
+      if (!k) return;
+      const s = sponsorFinden(k.closest('li').dataset.id);
+      if (!s) return;
+      panel.art = 'sponsor';
+      panel.sponsorId = s.id;
+      vorlagenMarkieren();
+      panelVorschau();
+      if (k.classList.contains('pn-png')) {
+        const c = document.createElement('canvas');
+        await sponsorPanelZeichnen(c, s, panel.label);
+        pngSpeichern(c, `panel-sponsor-${slug(s.name || 'logo')}.png`);
+      }
+    });
+    vorlagenMarkieren();
+  }
+
+  function panelSponsorenAnzeigen() {
+    const ul = $('pn-sponsoren');
+    ul.textContent = '';
+    const liste = daten.sponsoren.liste;
+    $('pn-leer').hidden = liste.length > 0;
+    for (const s of liste) {
+      const li = document.createElement('li');
+      li.dataset.id = s.id;
+      const d = document.createElement('div');
+      d.className = 'daumen';
+      const img = document.createElement('img');
+      img.alt = '';
+      const ohne = document.createElement('span');
+      ohne.className = 'ohne-logo';
+      ohne.textContent = 'KEIN LOGO';
+      d.append(img, ohne);
+      daumenSetzen(d, s);
+      const name = document.createElement('strong');
+      name.textContent = s.name || 'Ohne Namen';
+      const ansehen = document.createElement('button');
+      ansehen.type = 'button'; ansehen.className = 'knopf leise klein pn-ansehen'; ansehen.textContent = 'Ansehen';
+      const png = document.createElement('button');
+      png.type = 'button'; png.className = 'knopf klein pn-png'; png.textContent = 'PNG speichern';
+      li.append(d, name, ansehen, png);
+      ul.appendChild(li);
+    }
+    if (panel.art === 'sponsor' && !sponsorFinden(panel.sponsorId)) { panel.art = 'standard'; vorlagenMarkieren(); }
+    if (['panel', 'hochkant'].includes($('buehne').dataset.modus)) panelVorschau();
+  }
+
+  /* ---------------- Updates von GitHub ---------------- */
+  let updateLaeuft = false;
+  const updateStatus = (t) => { $('up-status').textContent = t; };
+
+  async function ordnerVersion() {
+    try {
+      const t = await (await (await ordner.getFileHandle('version.js')).getFile()).text();
+      return PO_SEITE.versionAusText(t) || '0.0.0';
+    } catch (e) {
+      return '0.0.0';
+    }
+  }
+
+  async function dateiSchreiben(pfad, inhalt) {
+    const teile = pfad.split('/');
+    let dir = ordner;
+    for (const t of teile.slice(0, -1)) dir = await dir.getDirectoryHandle(t, { create: true });
+    const datei = await dir.getFileHandle(teile[teile.length - 1], { create: true });
+    const schreiber = await datei.createWritable();
+    await schreiber.write(inhalt);
+    await schreiber.close();
+  }
+
+  async function updatePruefen(manuell) {
+    if (updateLaeuft) return;
+    updateLaeuft = true;
+    try {
+      const remoteText = await PO_SEITE.holen('version.js', 8000);
+      const remote = PO_SEITE.versionAusText(remoteText);
+      if (!remote) throw new Error('Keine Versionsangabe gefunden');
+      if (PO_SEITE.neuer(remote, PO_SEITE.version) && manuell) {
+        updateStatus(`Version ${remote} ist da. Die Steuerung lädt sich neu.`);
+        setTimeout(() => location.reload(), 900);
+        return;
+      }
+      if (!ordner) {
+        updateStatus(`Auf GitHub liegt Version ${remote}. Die Seiten holen sich neue Versionen selbst. Mit verbundenem Ordner landen die Dateien zusätzlich im Overlay-Ordner.`);
+        return;
+      }
+      const lokal = await ordnerVersion();
+      if (!PO_SEITE.neuer(remote, lokal)) {
+        updateStatus(`Der Overlay-Ordner ist auf dem neuesten Stand (Version ${lokal}).`);
+        return;
+      }
+      updateStatus(`Version ${remote} wird in den Overlay-Ordner geschrieben …`);
+      const liste = JSON.parse(await PO_SEITE.holen('dateien.json', 10000));
+      const dateien = (liste.dateien || []).filter((p) => typeof p === 'string' && p !== 'version.js' && p !== 'daten.js' && !p.includes('..') && !p.startsWith('/'));
+      for (const pfad of dateien) {
+        const r = await fetch(PO_SEITE.quelle + pfad.split('/').map(encodeURIComponent).join('/') + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error(`${pfad}: HTTP ${r.status}`);
+        await dateiSchreiben(pfad, await r.blob());
+      }
+      await dateiSchreiben('version.js', remoteText);
+      updateStatus(`Version ${remote} liegt jetzt im Overlay-Ordner.`);
+      toast(`Update auf Version ${remote} ist installiert.`);
+    } catch (err) {
+      console.error(err);
+      updateStatus('GitHub ist gerade nicht erreichbar oder das Schreiben hat nicht geklappt. Die Overlays laufen mit der Version auf dem PC weiter, die Steuerung versucht es später noch einmal.');
+    } finally {
+      updateLaeuft = false;
+    }
+  }
+
+  window.poNeueVersion = (v) => {
+    updatePruefen(false);
+    toast(`Version ${v} ist da. Lad die Steuerung neu, um sie zu nutzen.`, 'Neu laden', () => location.reload());
+  };
+  $('up-version').textContent = PO_SEITE.version;
+  $('up-pruefen').addEventListener('click', () => updatePruefen(true));
+  setInterval(() => { if (ordner) updatePruefen(false); }, 30 * 60 * 1000);
+
+  /* ---------------- Reiter ---------------- */
+  const TAB_MODUS = { sponsoren: 'sponsoren', facecam: 'facecam', screens: 'szene', panels: 'panel', einrichtung: 'gesamt' };
+  const reiter = [...document.querySelectorAll('[role="tab"]')];
+
+  function tabZeigen(name, fokus) {
+    if (!TAB_MODUS[name]) name = 'sponsoren';
+    aktiverTab = name;
+    for (const b of reiter) {
+      const an = b.dataset.tab === name;
+      b.setAttribute('aria-selected', String(an));
+      b.tabIndex = an ? 0 : -1;
+      if (an && fokus) b.focus();
+    }
+    for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== 'tab-' + name;
+    let modus = TAB_MODUS[name];
+    if (name === 'panels' && panel.art === 'personen') modus = 'hochkant';
+    $('buehne').dataset.modus = modus;
+    buehneAnpassen();
+    if (modus === 'facecam' || modus === 'gesamt') vorschauIntro();
+    if (modus === 'szene') { screensAnzeigen(); vorschauIntro('frame-szene'); }
+    if (modus === 'panel' || modus === 'hochkant') panelVorschau();
+    buehneInfo();
+    try { history.replaceState(null, '', '#' + name); } catch (e) { /* file:// */ }
+  }
+  for (const b of reiter) {
+    b.addEventListener('click', () => tabZeigen(b.dataset.tab));
+    b.addEventListener('keydown', (e) => {
+      const i = reiter.indexOf(b);
+      let n = null;
+      if (e.key === 'ArrowRight') n = reiter[(i + 1) % reiter.length];
+      else if (e.key === 'ArrowLeft') n = reiter[(i - 1 + reiter.length) % reiter.length];
+      else if (e.key === 'Home') n = reiter[0];
+      else if (e.key === 'End') n = reiter[reiter.length - 1];
+      if (n) { e.preventDefault(); tabZeigen(n.dataset.tab, true); }
+    });
+  }
+
+  /* ---------------- Start ---------------- */
+  function allesAnzeigen() {
+    einstellungenAnzeigen();
+    listeAnzeigen();
+    facecamAnzeigen();
+    screensAnzeigen();
+    personenAnzeigen();
+    planAnzeigen();
+    vorschauSenden();
+    if (aktiverTab === 'panels') panelVorschau();
+  }
+
+  addEventListener('beforeunload', (e) => {
+    if (zustand === 'download' && ungespeichert) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  async function start() {
+    const ausDatei = window.PO_DATEN ? normalisieren(window.PO_DATEN) : null;
+    let sicherung = null;
+    try { const s = await idbLesen('daten'); if (s) sicherung = normalisieren(s); } catch (e) { sicherung = null; }
+    if (sicherung && (!ausDatei || sicherung.geaendert > ausDatei.geaendert)) {
+      daten = sicherung;
+      ungespeichert = true;
+    } else if (ausDatei) {
+      daten = ausDatei;
+    }
+    panelOberflaecheBauen();
+    personenOberflaecheBauen();
+    allesAnzeigen();
+    tabZeigen(location.hash.slice(1));
+    statusZeigen();
+    setInterval(planAnzeigen, 1000);
+    await gemerktenOrdnerPruefen();
+  }
+
+  window.PO_PANEL = { panelZeichnen, sponsorPanelZeichnen, personenPanelZeichnen, VORLAGEN, slug };
+
+  const skript = document.createElement('script');
+  skript.src = 'daten.js?t=' + Date.now();
+  skript.onload = skript.onerror = () => { skript.remove(); start(); };
+  document.head.appendChild(skript);
+});
+</script>
+</body>
+</html>

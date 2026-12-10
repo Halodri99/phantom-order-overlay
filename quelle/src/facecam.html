@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>/*@LADER@*/</script>
+<title>Phantom Order – Facecam-Rahmen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*@FONTFACE@*/
+:root { --orange: #F35C00; --glut: #CC4700; --licht: #FFF3E6; --hp: 54px; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+body:not(.bereit) #rahmen,
+body:not(.bereit) #platte-huelle,
+body:not(.bereit) #schild { visibility: hidden; }
+
+#rahmen { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
+#kontur { fill: none; stroke: #000; stroke-linejoin: miter; }
+#kante { fill: none; stroke: url(#verlauf); stroke-linejoin: miter; }
+#licht { fill: none; stroke: #FFE9D9; stroke-linejoin: round; opacity: 0; }
+.keil { fill: url(#verlauf); }
+
+#platte-huelle { position: absolute; left: 0; bottom: 0; z-index: 2; }
+#platte {
+  display: flex; align-items: center;
+  height: var(--hp);
+  padding: 0 calc(var(--hp) * 1.04) 0 calc(var(--hp) * 0.2);
+  gap: calc(var(--hp) * 0.16);
+  background: linear-gradient(110deg, var(--orange), var(--glut));
+  clip-path: polygon(0 0, calc(100% - var(--hp)) 0, 100% 100%, 0 100%);
+}
+#platte .emblem { height: calc(var(--hp) * 0.8); width: auto; display: block; overflow: visible; }
+#platte .wortmarke { height: calc(var(--hp) * 0.42); width: auto; display: block; }
+.emblem .koerper, .emblem .auge, .wortmarke path { fill: #000; }
+.auge, .glut { transform-box: fill-box; transform-origin: center; }
+.glut { fill: var(--licht); opacity: 0; }
+
+#schild {
+  position: absolute; bottom: 0; left: 0; z-index: 1;
+  height: calc(var(--hp) * 0.52);
+  display: flex; align-items: center;
+  padding: 0 calc(var(--hp) * 0.66) 0 calc(var(--hp) * 0.86);
+  background: #000; color: var(--orange);
+  font: 800 max(11px, calc(var(--hp) * 0.3))/1 "PO Condensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - var(--hp) * 0.52) 0, 100% 100%, 0 100%);
+}
+#schild[hidden] { display: none; }
+</style>
+</head>
+<body>
+<svg id="rahmen" aria-hidden="true">
+  <defs>
+    <linearGradient id="verlauf" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="640" y2="360">
+      <stop offset="0" stop-color="#F35C00"/>
+      <stop offset="1" stop-color="#CC4700"/>
+    </linearGradient>
+    <filter id="glimmen" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="3" result="weich"/>
+      <feMerge><feMergeNode in="weich"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path id="keil-ol" class="keil"/>
+  <path id="keil-ur" class="keil"/>
+  <path id="kontur"/>
+  <path id="kante"/>
+  <path id="licht" filter="url(#glimmen)"/>
+</svg>
+
+<div id="platte-huelle">
+  <div id="platte">
+    <svg class="emblem" viewBox="@@EMBLEM_VIEWBOX@@" aria-hidden="true">
+      <defs><filter id="augen-weich" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="55"/></filter></defs>
+      <path class="koerper" d="@@EMBLEM_BODY@@"/>
+      <path class="glut" filter="url(#augen-weich)" d="@@EYE_L@@"/>
+      <path class="glut" filter="url(#augen-weich)" d="@@EYE_R@@"/>
+      <path class="auge" d="@@EYE_L@@"/>
+      <path class="auge" d="@@EYE_R@@"/>
+    </svg>
+    <svg class="wortmarke" viewBox="@@WORD_VIEWBOX@@" role="img" aria-label="Phantom Order"><path fill-rule="evenodd" d="@@WORDMARK@@"/></svg>
+  </div>
+</div>
+<div id="schild" hidden><span id="schild-text"></span></div>
+
+<script>
+/*@GEMEINSAM@*/
+poStart(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const svg = $('rahmen'), kontur = $('kontur'), kante = $('kante'), licht = $('licht');
+  const keilOL = $('keil-ol'), keilUR = $('keil-ur'), verlauf = $('verlauf');
+  const huelle = $('platte-huelle'), platte = $('platte'), schild = $('schild'), schildText = $('schild-text');
+  const augen = [...document.querySelectorAll('#platte .auge')];
+  const glut = [...document.querySelectorAll('#platte .glut')];
+
+  const cfg = { blinzeln: true, lauflicht: true, name: '' };
+  let G = null;
+  let bereit = false;
+  let introStart = -1e9;
+  const SCHILD_VERZUG = 1150;
+
+  function geometrie() {
+    const W = Math.max(1, innerWidth), H = Math.max(1, innerHeight);
+    const u = Math.min(W, H) / 100;
+    const ow = Math.max(3, u * 1.0);        // orange Linie
+    const kw = Math.max(1.5, u * 0.42);     // schwarze Kante je Seite
+    const c = Math.max(16, u * 10);         // Schraege an den Ecken
+    const d = kw + ow / 2;
+    const e = c + d * (Math.SQRT2 - 1);
+    const pfad = `M${d} ${e}L${e} ${d}L${W - d} ${d}L${W - d} ${H - e}L${W - e} ${H - d}L${d} ${H - d}Z`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('width', W);
+    svg.setAttribute('height', H);
+    for (const p of [kontur, kante, licht]) p.setAttribute('d', pfad);
+    kontur.setAttribute('stroke-width', ow + kw * 2);
+    kante.setAttribute('stroke-width', ow);
+    licht.setAttribute('stroke-width', ow + kw);
+    keilOL.setAttribute('d', `M0 0H${c}L0 ${c}Z`);
+    keilUR.setAttribute('d', `M${W} ${H}H${W - c}L${W} ${H - c}Z`);
+    verlauf.setAttribute('x2', W);
+    verlauf.setAttribute('y2', H);
+    const hp = Math.max(32, u * 15);
+    document.documentElement.style.setProperty('--hp', hp + 'px');
+    const schraege = Math.SQRT2 * (e - d);
+    const sBL = 2 * schraege + (W - d - e) + (H - e - d) + (W - e - d);
+    G = { W, H, u, L: kante.getTotalLength(), sBL };
+    schildPosition();
+  }
+
+  function schildPosition() {
+    const pw = platte.getBoundingClientRect().width;
+    const hp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hp')) || 54;
+    schild.style.left = Math.max(0, pw - hp * 0.52) + 'px';
+  }
+
+  function intro() {
+    geometrie();
+    document.body.classList.add('bereit');
+    bereit = true;
+    const L = G.L;
+    const zeichnen = [
+      { strokeDasharray: `${L} ${L}`, strokeDashoffset: L },
+      { strokeDasharray: `${L} ${L}`, strokeDashoffset: 0 }
+    ];
+    for (const p of [kontur, kante]) p.animate(zeichnen, { duration: 950, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' });
+    keilOL.style.transformOrigin = '0px 0px';
+    keilUR.style.transformOrigin = `${G.W}px ${G.H}px`;
+    keilOL.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 380, delay: 80, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+    keilUR.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], { duration: 380, delay: 560, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+    huelle.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 560, delay: 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    augenGlut(augen, glut, 900);
+    introStart = performance.now();
+    if (cfg.name) schildEin(SCHILD_VERZUG);
+    else schild.hidden = true;
+  }
+
+  function schildEin(verzoegerung = 0) {
+    schild.hidden = false;
+    schildPosition();
+    schild.animate([{ transform: 'translateX(-100%)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }],
+      { duration: 460, delay: verzoegerung, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  }
+
+  function schildAus() {
+    const a = schild.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(-100%)', opacity: 0 }],
+      { duration: 320, easing: 'cubic-bezier(.6,0,.8,.2)', fill: 'forwards' });
+    a.finished.then(() => { if (!cfg.name) { schild.hidden = true; } a.cancel(); }).catch(() => {});
+  }
+
+  function nameSetzen(name) {
+    if (name === cfg.name) return;
+    const vorher = cfg.name;
+    cfg.name = name;
+    if (!bereit) { schildText.textContent = name; schild.hidden = !name; return; }
+    if (!name) { schildAus(); return; }
+    schildText.textContent = name;
+    if (!vorher || schild.hidden) schildEin(Math.max(0, introStart + SCHILD_VERZUG - performance.now()));
+    else schildText.animate([{ opacity: 0, transform: 'translateY(30%)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  }
+
+  function lauflicht() {
+    if (!bereit || !G) return;
+    const L = G.L;
+    const a = Math.min(L * 0.12, Math.max(60, G.u * 28));
+    const dauer = 2600;
+    licht.animate([
+      { strokeDasharray: `${a} ${L + a}`, strokeDashoffset: a, opacity: 1 },
+      { strokeDasharray: `${a} ${L + a}`, strokeDashoffset: -L, opacity: 1 }
+    ], { duration: dauer, easing: 'linear' });
+    const pw = platte.getBoundingClientRect().width;
+    const s = Math.max(0, G.sBL - pw * 0.75);
+    setTimeout(() => augenGlut(augen, glut, 0), (s / (L + a)) * dauer);
+  }
+
+  (function planeBlinzeln() {
+    setTimeout(() => { if (cfg.blinzeln && bereit) blinzeln([...augen, ...glut], Math.random() < 0.22); planeBlinzeln(); }, 5200 + Math.random() * 6500);
+  })();
+  (function planeLicht() {
+    setTimeout(() => { if (cfg.lauflicht) lauflicht(); planeLicht(); }, 12000 + Math.random() * 6000);
+  })();
+
+  addEventListener('resize', () => { if (bereit) geometrie(); });
+  addEventListener('obsSourceVisibleChanged', (e) => { if (e.detail && e.detail.visible) intro(); });
+
+  PO.onIntro = intro;
+  window.PO_FACECAM = { intro, lauflicht, blinzeln: () => blinzeln([...augen, ...glut], false) };
+  let befehlZeit = null;
+  let ersteDaten = true;
+  PO.start((d) => {
+    const f = Object.assign({ name: '', blinzeln: true, lauflicht: true, befehl: null }, d.facecam || {});
+    cfg.blinzeln = f.blinzeln !== false;
+    cfg.lauflicht = f.lauflicht !== false;
+    nameSetzen(String(f.name || '').trim());
+    const bz = f.befehl && f.befehl.typ === 'intro' ? Number(f.befehl.zeit) || null : null;
+    if (!ersteDaten && bz && bz !== befehlZeit && Date.now() - bz < 20000) intro();
+    befehlZeit = bz;
+    ersteDaten = false;
+  });
+
+  document.fonts.ready.then(() => requestAnimationFrame(intro));
+});
+</script>
+</body>
+</html>
