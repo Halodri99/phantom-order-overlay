@@ -23,13 +23,14 @@ GITHUB = 'https://raw.githubusercontent.com/Halodri99/phantom-order-overlay/main
 # Meldungen, die im lokalen Modus erwartet sind: fehlende daten.js, abgeschalteter Testserver
 HARMLOS = ('ERR_FILE_NOT_FOUND', 'ERR_CONNECTION_REFUSED')
 
-# Liest die Sicherung der Steuerung unter dem festen Schlüssel 'daten'. Werden die Schlüssel
-# pro Ordner und Streamer getrennt (siehe quelle/aufgaben/mehrere-streamer.md), hier anpassen.
+# Liest die Sicherung der Steuerung. Der Schlüssel gilt pro Overlay-Ordner und Streamer-Datei,
+# gebildet wie in steuerung.html: 'daten|<Ordnerpfad>|daten.js'.
 SICHERUNG_LESEN = """() => new Promise((ok, fehler) => {
+  const ordner = decodeURIComponent(location.pathname).replace(/[^/]*$/, '');
   const r = indexedDB.open('phantom-order-steuerung', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('werte');
   r.onsuccess = () => {
-    const q = r.result.transaction('werte').objectStore('werte').get('daten');
+    const q = r.result.transaction('werte').objectStore('werte').get('daten|' + ordner + '|daten.js');
     q.onsuccess = () => ok(q.result || null);
     q.onerror = () => fehler(q.error);
   };

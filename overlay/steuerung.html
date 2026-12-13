@@ -5,7 +5,7 @@
 <script>/* Phantom Order: Jede Seite schaut beim Start auf GitHub nach einer neueren Fassung von sich selbst.
    Gibt es eine, ersetzt sie sich damit. Ohne Internet oder bei Fehlern läuft einfach die Datei vom PC. */
 (function () {
-  var EIGENE = '3.0.0';
+  var EIGENE = '3.0.1';
   var DATEI = 'steuerung.html';
   var QUELLE = 'https://raw.githubusercontent.com/Halodri99/phantom-order-overlay/main/overlay/';
   var warteschlange = [];
@@ -771,6 +771,13 @@ poStart(() => {
   let zuletztGespeichert = null;
 
   /* ---------------- Speicher im Browser (Ordner-Zugriff und Sicherung) ---------------- */
+  // Alle per file:// geöffneten Seiten teilen sich IndexedDB. Die Schlüssel gelten deshalb pro
+  // Overlay-Ordner (Pfad ohne Dateinamen) und bei der Sicherung zusätzlich pro Streamer-Datei.
+  // Die alten festen Schlüssel 'daten' und 'ordner' aus 3.0.0 werden nicht blind übernommen.
+  const ORDNER_PFAD = decodeURIComponent(location.pathname).replace(/[^/]*$/, '');
+  const STREAMER_DATEI = 'daten.js';
+  const SCHLUESSEL_DATEN = 'daten|' + ORDNER_PFAD + '|' + STREAMER_DATEI;
+  const SCHLUESSEL_ORDNER = 'ordner|' + ORDNER_PFAD;
   function idbOeffnen() {
     return new Promise((ok, fehler) => {
       const r = indexedDB.open('phantom-order-steuerung', 1);
@@ -800,7 +807,7 @@ poStart(() => {
   let sicherungTimer = 0;
   function sicherungPlanen() {
     clearTimeout(sicherungTimer);
-    sicherungTimer = setTimeout(() => { idbSchreiben('daten', daten).catch(() => {}); }, 700);
+    sicherungTimer = setTimeout(() => { idbSchreiben(SCHLUESSEL_DATEN, daten).catch(() => {}); }, 700);
   }
 
   /* ---------------- Speichern in den Overlay-Ordner ---------------- */
@@ -865,7 +872,7 @@ poStart(() => {
   async function verbinden(h) {
     ordner = h;
     gemerkt = null;
-    idbSchreiben('ordner', h).catch(() => {});
+    idbSchreiben(SCHLUESSEL_ORDNER, h).catch(() => {});
     let ausDatei = null;
     try {
       const datei = await h.getFileHandle('daten.js');
@@ -884,10 +891,31 @@ poStart(() => {
     updatePruefen(false);
   }
 
+  // Übernimmt den unter 'ordner' gemerkten Ordner aus 3.0.0 nur, wenn er sicher dieser Ordner ist:
+  // gleicher Name wie der eigene Ordner und eine daten.js mit genau demselben Stand wie die geladene.
+  // Sonst wählt der Nutzer den Ordner einmal neu.
+  async function alterOrdnerPassend() {
+    let h = null;
+    try { h = await idbLesen('ordner'); } catch (e) { return null; }
+    if (!h || !h.name) return null;
+    const eigenerName = ORDNER_PFAD.replace(/\/$/, '').split('/').pop();
+    if (h.name !== eigenerName) return null;
+    if (!window.PO_DATEN) return null;
+    try {
+      if ((await h.queryPermission({ mode: 'read' })) !== 'granted') return null;
+      const datei = await h.getFileHandle('daten.js');
+      const dort = datenAusText(await (await datei.getFile()).text());
+      if (!dort || dort.geaendert !== normalisieren(window.PO_DATEN).geaendert) return null;
+    } catch (e) { return null; }
+    idbSchreiben(SCHLUESSEL_ORDNER, h).catch(() => {});
+    return h;
+  }
+
   async function gemerktenOrdnerPruefen() {
     if (!KANN_ORDNER) return;
     let h = null;
-    try { h = await idbLesen('ordner'); } catch (e) { h = null; }
+    try { h = await idbLesen(SCHLUESSEL_ORDNER); } catch (e) { h = null; }
+    if (!h) h = await alterOrdnerPassend();
     if (!h) return;
     let recht = 'prompt';
     try { recht = await h.queryPermission({ mode: 'readwrite' }); } catch (e) { recht = 'prompt'; }
@@ -2281,7 +2309,7 @@ poStart(() => {
   async function start() {
     const ausDatei = window.PO_DATEN ? normalisieren(window.PO_DATEN) : null;
     let sicherung = null;
-    try { const s = await idbLesen('daten'); if (s) sicherung = normalisieren(s); } catch (e) { sicherung = null; }
+    try { const s = await idbLesen(SCHLUESSEL_DATEN); if (s) sicherung = normalisieren(s); } catch (e) { sicherung = null; }
     if (sicherung && (!ausDatei || sicherung.geaendert > ausDatei.geaendert)) {
       daten = sicherung;
       ungespeichert = true;

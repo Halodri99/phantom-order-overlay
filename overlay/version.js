@@ -1,2 +1,2 @@
 /* Phantom Order Overlay: installierte Version. Wird bei Updates ersetzt. */
-window.PO_VERSION = '3.0.0';
+window.PO_VERSION = '3.0.1';

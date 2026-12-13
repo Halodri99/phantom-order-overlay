@@ -1,6 +1,8 @@
 # Aufgabe: Mehrere Streamer, getrennt voneinander
 
-Stand 14. Dezember 2026, Ausgangsversion 3.0.0. Übergabe an Claude Code. Regeln für Code, Build und Veröffentlichung stehen in [`CLAUDE.md`](../../CLAUDE.md).
+Stand 14. Dezember 2026, Ausgangsversion 3.0.0. Übergabe an Claude Code.
+
+**Stand der Umsetzung (14. Dezember 2026):** Der Nutzer hat geklärt: Jeder Streamer streamt an seinem eigenen PC. Der Fehler mit zwei Ordnern ist in 3.0.1 behoben (Schlüssel `daten|<Ordnerpfad>|daten.js` und `ordner|<Ordnerpfad>`, `test_trennung.py` ohne `xfail`). Ein alter `ordner`-Eintrag wird nur übernommen, wenn Ordnername und Stand der `daten.js` passen. Die Streamer-Verwaltung in einem Ordner ist nicht gebaut; offen ist, ob der Nutzer sie trotzdem will. Regeln für Code, Build und Veröffentlichung stehen in [`CLAUDE.md`](../../CLAUDE.md).
 
 Diese Fassung ersetzt die vom 13. Dezember (Online-Steuerung mit Supabase und GitHub Pages). Die ist verworfen.
 
@@ -34,7 +36,7 @@ Damit ein späterer Umzug ins HQ leicht bleibt:
 
 Ein Streamer pro Ordner funktioniert schon heute: eigener Ordner, eigene Steuerung, eigene `daten.js`. Streamen alle an getrennten PCs, sind sie bereits unabhängig voneinander.
 
-### Gefundener Fehler, zuerst beheben
+### Gefundener Fehler, zuerst beheben (erledigt in 3.0.1)
 
 Zwei Overlay-Ordner **auf demselben PC** beeinflussen sich:
 

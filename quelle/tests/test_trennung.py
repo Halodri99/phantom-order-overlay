@@ -1,16 +1,11 @@
 """Streamer dürfen sich gegenseitig nicht beeinflussen.
 
-Bekannter Fehler in 3.0.0: Die Steuerung speichert ihre Sicherung und den gemerkten Ordner in IndexedDB
-unter festen Schlüsseln ('daten', 'ordner'). Alle per file:// geöffneten Seiten teilen sich diesen Speicher.
-Liegen zwei Overlay-Ordner auf einem PC, zeigt die Steuerung von Ordner B die Änderungen aus Ordner A
-und würde sie mit Ordner-Zugriff sogar dorthin schreiben.
-
-Der Test ist als erwarteter Fehler markiert. Ist der Fehler behoben, schlägt er wegen strict=True fehl:
-dann die Markierung entfernen. Details: quelle/aufgaben/mehrere-streamer.md
+Fehler in 3.0.0, behoben in 3.0.1: Die Steuerung speicherte ihre Sicherung und den gemerkten Ordner in
+IndexedDB unter festen Schlüsseln ('daten', 'ordner'). Alle per file:// geöffneten Seiten teilen sich diesen
+Speicher. Lagen zwei Overlay-Ordner auf einem PC, zeigte die Steuerung von Ordner B die Änderungen aus
+Ordner A. Seitdem gelten die Schlüssel pro Ordner. Details: quelle/aufgaben/mehrere-streamer.md
 """
 import shutil
-
-import pytest
 
 from conftest import adresse, daten_schreiben
 
@@ -19,7 +14,6 @@ def mit_name(daten, name):
     return dict(daten, facecam=dict(daten['facecam'], name=name))
 
 
-@pytest.mark.xfail(strict=True, reason='Bekannter Fehler: Steuerungen verschiedener Ordner teilen sich die Sicherung in IndexedDB')
 def test_zwei_ordner_auf_einem_pc_bleiben_getrennt(paket, beispiel, seite, tmp_path):
     ordner_b = tmp_path / 'overlay-b'
     shutil.copytree(paket, ordner_b)
