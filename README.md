@@ -36,4 +36,6 @@ Ab dann kommen alle Updates von selbst.
 
 Die Quellen liegen in `quelle/`. Wie man baut, testet und eine neue Version veröffentlicht, steht in [`quelle/ENTWICKLUNG.md`](quelle/ENTWICKLUNG.md).
 
-Weiterentwickelt wird mit Claude Code: Es liest [`CLAUDE.md`](CLAUDE.md) beim Start selbst. Die nächste Aufgabe, mehrere Streamer gleichzeitig mit Online-Steuerung, steht in [`quelle/aufgaben/mehrere-streamer.md`](quelle/aufgaben/mehrere-streamer.md).
+Weiterentwickelt wird mit Claude Code: Es liest [`CLAUDE.md`](CLAUDE.md) beim Start selbst. Die nächste Aufgabe, mehrere Streamer getrennt voneinander, steht in [`quelle/aufgaben/mehrere-streamer.md`](quelle/aufgaben/mehrere-streamer.md).
+
+**Gut zu wissen bis dahin:** Pro PC nur einen Overlay-Ordner benutzen. Zwei Ordner auf demselben PC teilen sich in Version 3.0.0 die Sicherung der Steuerung und können sich gegenseitig Daten überschreiben.

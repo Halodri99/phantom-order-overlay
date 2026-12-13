@@ -23,6 +23,8 @@ GITHUB = 'https://raw.githubusercontent.com/Halodri99/phantom-order-overlay/main
 # Meldungen, die im lokalen Modus erwartet sind: fehlende daten.js, abgeschalteter Testserver
 HARMLOS = ('ERR_FILE_NOT_FOUND', 'ERR_CONNECTION_REFUSED')
 
+# Liest die Sicherung der Steuerung unter dem festen Schlüssel 'daten'. Werden die Schlüssel
+# pro Ordner und Streamer getrennt (siehe quelle/aufgaben/mehrere-streamer.md), hier anpassen.
 SICHERUNG_LESEN = """() => new Promise((ok, fehler) => {
   const r = indexedDB.open('phantom-order-steuerung', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('werte');
@@ -98,16 +100,19 @@ def seite(browser):
     """Öffnet Seiten in eigenen Browser-Kontexten und schlägt fehl, wenn JavaScript-Fehler auftreten."""
     kontexte, fehler = [], []
 
-    def neu(breite=1280, hoehe=800, **optionen):
-        ctx = browser.new_context(viewport={'width': breite, 'height': hoehe}, **optionen)
-        kontexte.append(ctx)
-        pg = ctx.new_page()
+    def beobachten(pg):
         pg.on('pageerror', lambda e: fehler.append(f'Seitenfehler: {e}'))
         pg.on('console', lambda m: fehler.append(f'Konsole: {m.text}')
               if m.type == 'error' and not any(h in m.text for h in HARMLOS) else None)
         return pg
 
+    def neu(breite=1280, hoehe=800, **optionen):
+        ctx = browser.new_context(viewport={'width': breite, 'height': hoehe}, **optionen)
+        kontexte.append(ctx)
+        return beobachten(ctx.new_page())
+
     neu.fehler = fehler
+    neu.beobachten = beobachten   # für weitere Seiten im selben Kontext: seite.beobachten(pg.context.new_page())
     yield neu
     for ctx in kontexte:
         ctx.close()

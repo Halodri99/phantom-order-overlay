@@ -2,7 +2,7 @@
 
 Overlays für OBS (Facecam-Rahmen, Sponsoren-Einblendung, Starting-, Pause- und Offline-Screen), eine Steuerung im Browser und Twitch-Panels für die E-Sport-Organisation Phantom Order (VALORANT, Rainbow Six Siege). Oberfläche und Texte auf Deutsch in der Du-Form.
 
-**Aktuelle Aufgabe:** [`quelle/aufgaben/mehrere-streamer.md`](quelle/aufgaben/mehrere-streamer.md) – mehrere Streamer gleichzeitig, online über GitHub Pages und Supabase. Vor dem ersten Schritt ganz lesen.
+**Aktuelle Aufgabe:** [`quelle/aufgaben/mehrere-streamer.md`](quelle/aufgaben/mehrere-streamer.md) – mehrere Streamer getrennt voneinander, weiter als lokaler Ordner in OBS. Keine eigene Anwendung, kein Server, keine Datenbank, kein Einbau ins HQ. Vor dem ersten Schritt ganz lesen.
 
 ## Aufbau
 
@@ -59,8 +59,8 @@ Installationen ab 3.0.0 laden beim Start `overlay/version.js` von `https://raw.g
 
 ## Sicherheit
 
-- Das Repo ist öffentlich, und alles darin läuft auf allen Stream-PCs. Keine Geheimnisse committen: keine Supabase-Secret- oder Service-Role-Schlüssel, keine Admin- oder Steuer-Schlüssel, keine Zugangsdaten. Der Publishable Key von Supabase darf ins Repo.
-- Vor allem, was Geld kostet oder Einstellungen bei GitHub oder Supabase ändert, den Nutzer fragen.
+- Das Repo ist öffentlich, und alles darin läuft auf allen Stream-PCs. Keine Geheimnisse committen: keine Schlüssel, Tokens oder Zugangsdaten, keine `daten.js` oder Streamer-Dateien mit Sponsoren und Fotos.
+- Vor allem, was Geld kostet oder Einstellungen bei GitHub ändert, den Nutzer fragen.
 
 ## Mit dem Nutzer
 
