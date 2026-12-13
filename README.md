@@ -34,4 +34,6 @@ Ab dann kommen alle Updates von selbst.
 
 ## Entwicklung
 
-Die Quellen liegen in `quelle/`. Wie man baut und eine neue Version veröffentlicht, steht in [`quelle/ENTWICKLUNG.md`](quelle/ENTWICKLUNG.md).
+Die Quellen liegen in `quelle/`. Wie man baut, testet und eine neue Version veröffentlicht, steht in [`quelle/ENTWICKLUNG.md`](quelle/ENTWICKLUNG.md).
+
+Weiterentwickelt wird mit Claude Code: Es liest [`CLAUDE.md`](CLAUDE.md) beim Start selbst. Die nächste Aufgabe, mehrere Streamer gleichzeitig mit Online-Steuerung, steht in [`quelle/aufgaben/mehrere-streamer.md`](quelle/aufgaben/mehrere-streamer.md).

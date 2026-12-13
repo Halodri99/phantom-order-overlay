@@ -1,0 +1,5 @@
+# Für die Tests: python -m pip install -r quelle/tests/anforderungen.txt
+# Ohne installiertes Chrome zusätzlich: python -m playwright install chromium
+pytest>=8
+playwright>=1.45
+pillow>=10

@@ -12,12 +12,20 @@ WURZEL = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC = os.path.join(WURZEL, 'quelle', 'src')
 ASSETS = os.path.join(WURZEL, 'quelle', 'assets')
 AUS = os.path.join(WURZEL, 'overlay')
-VERSION = open(os.path.join(WURZEL, 'quelle', 'VERSION')).read().strip()
 
-teile = json.load(open(os.path.join(ASSETS, 'logo_parts.json')))
-fontface = open(os.path.join(ASSETS, 'fontface.css')).read()
-gemeinsam = open(os.path.join(SRC, 'gemeinsam.js')).read()
-lader = open(os.path.join(SRC, 'lader.js')).read()
+
+def lesen(*pfad):
+    # Immer UTF-8, auch unter Windows (dort ist sonst cp1252 voreingestellt)
+    with open(os.path.join(*pfad), encoding='utf-8') as f:
+        return f.read()
+
+
+VERSION = lesen(WURZEL, 'quelle', 'VERSION').strip()
+
+teile = json.loads(lesen(ASSETS, 'logo_parts.json'))
+fontface = lesen(ASSETS, 'fontface.css')
+gemeinsam = lesen(SRC, 'gemeinsam.js')
+lader = lesen(SRC, 'lader.js')
 
 
 def vb(box, rand):
@@ -57,9 +65,9 @@ os.makedirs(os.path.join(AUS, 'twitch-panels'), exist_ok=True)
 os.makedirs(os.path.join(AUS, 'lizenzen'), exist_ok=True)
 
 for name in ('facecam.html', 'sponsoren.html', 'steuerung.html'):
-    seite_bauen(open(os.path.join(SRC, name)).read(), name)
+    seite_bauen(lesen(SRC, name), name)
 
-vorlage = open(os.path.join(SRC, 'szene.html')).read()
+vorlage = lesen(SRC, 'szene.html')
 for datei, szene, titel in (('starting.html', 'start', 'Starting'), ('pause.html', 'pause', 'Pause'), ('offline.html', 'offline', 'Offline')):
     seite_bauen(vorlage.replace('@@SZENE@@', szene).replace('@@SZENE_NAME@@', titel), datei)
 
