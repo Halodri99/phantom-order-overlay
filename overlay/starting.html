@@ -52,7 +52,8 @@
     for (var i = 0; i < w.length; i++) {
       try { w[i](); } catch (e) { console.error(e); }
     }
-    regelmaessigPruefen();
+    // Im HQ kommen neue Fassungen mit dem HQ-Update; ein Neuladen brächte nichts.
+    if (!window.PO_HQ) regelmaessigPruefen();
   }
 
   function ersetzen(html) {
@@ -69,7 +70,8 @@
     else if (stand === 'pruefe') warteschlange.push(fn);
   };
 
-  if (window.PO_VON_GITHUB || /[?&]lokal(=|&|$)/.test(location.search) || typeof fetch !== 'function') {
+  // Im Phantom Order HQ liefert der HQ-Server die Seiten aus (ohne Inline-Skripte); dort nie selbst ersetzen.
+  if (window.PO_VON_GITHUB || window.PO_HQ || /[?&]lokal(=|&|$)/.test(location.search) || typeof fetch !== 'function') {
     starten();
     return;
   }

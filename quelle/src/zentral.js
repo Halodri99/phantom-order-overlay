@@ -99,7 +99,8 @@ function poZentralBeobachten(rueckruf, opt) {
     }).catch(function () { /* offline oder noch nicht eingerichtet: lokale Kopie gilt */ });
   }
 
-  if (opt.kopie !== false) { kopieLaden(); setInterval(kopieLaden, 30000); }
+  // Im HQ gibt es keine Kopie neben der Seite; dort zählt nur GitHub.
+  if (opt.kopie !== false && !window.PO_HQ) { kopieLaden(); setInterval(kopieLaden, 30000); }
   githubPruefen();
   setInterval(githubPruefen, opt.takt || 60000);
   return { jetzt: githubPruefen };

@@ -52,7 +52,8 @@
     for (var i = 0; i < w.length; i++) {
       try { w[i](); } catch (e) { console.error(e); }
     }
-    regelmaessigPruefen();
+    // Im HQ kommen neue Fassungen mit dem HQ-Update; ein Neuladen brächte nichts.
+    if (!window.PO_HQ) regelmaessigPruefen();
   }
 
   function ersetzen(html) {
@@ -69,7 +70,8 @@
     else if (stand === 'pruefe') warteschlange.push(fn);
   };
 
-  if (window.PO_VON_GITHUB || /[?&]lokal(=|&|$)/.test(location.search) || typeof fetch !== 'function') {
+  // Im Phantom Order HQ liefert der HQ-Server die Seiten aus (ohne Inline-Skripte); dort nie selbst ersetzen.
+  if (window.PO_VON_GITHUB || window.PO_HQ || /[?&]lokal(=|&|$)/.test(location.search) || typeof fetch !== 'function') {
     starten();
     return;
   }
@@ -355,7 +357,8 @@ function poZentralBeobachten(rueckruf, opt) {
     }).catch(function () { /* offline oder noch nicht eingerichtet: lokale Kopie gilt */ });
   }
 
-  if (opt.kopie !== false) { kopieLaden(); setInterval(kopieLaden, 30000); }
+  // Im HQ gibt es keine Kopie neben der Seite; dort zählt nur GitHub.
+  if (opt.kopie !== false && !window.PO_HQ) { kopieLaden(); setInterval(kopieLaden, 30000); }
   githubPruefen();
   setInterval(githubPruefen, opt.takt || 60000);
   return { jetzt: githubPruefen };

@@ -52,7 +52,8 @@
     for (var i = 0; i < w.length; i++) {
       try { w[i](); } catch (e) { console.error(e); }
     }
-    regelmaessigPruefen();
+    // Im HQ kommen neue Fassungen mit dem HQ-Update; ein Neuladen brächte nichts.
+    if (!window.PO_HQ) regelmaessigPruefen();
   }
 
   function ersetzen(html) {
@@ -69,7 +70,8 @@
     else if (stand === 'pruefe') warteschlange.push(fn);
   };
 
-  if (window.PO_VON_GITHUB || /[?&]lokal(=|&|$)/.test(location.search) || typeof fetch !== 'function') {
+  // Im Phantom Order HQ liefert der HQ-Server die Seiten aus (ohne Inline-Skripte); dort nie selbst ersetzen.
+  if (window.PO_VON_GITHUB || window.PO_HQ || /[?&]lokal(=|&|$)/.test(location.search) || typeof fetch !== 'function') {
     starten();
     return;
   }
@@ -227,6 +229,11 @@ input:disabled { opacity: 0.55; cursor: not-allowed; }
 .schalter:has(input:disabled), .segmentwahl label:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
 /* Zentrale Sponsoren: ohne Berechtigung nur ansehen und „Jetzt zeigen“ */
 .zt-knoepfe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.zt-knoepfe.ohne-abstand { margin-top: 0; }
+/* Im Phantom Order HQ: Leiste mit Rückweg und Speicherstand */
+.hq-leiste { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 10px 28px; background: var(--graphit); border-bottom: 1px solid var(--eisen); }
+.hq-leiste p { margin: 0; flex: 1; font-weight: 600; }
+.hq-leiste a.knopf { text-decoration: none; }
 #zt-ansicht { margin-top: 14px; }
 #zt-anmelden { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--eisen); }
 #zt-entwurf { margin-top: 14px; }
@@ -379,6 +386,12 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
   </div>
 </header>
 
+<div class="hq-leiste" id="hq-leiste" hidden>
+  <a class="knopf leise klein" id="hq-zurueck" href="/#/overlay">Zurück zum HQ</a>
+  <p id="hq-text"></p>
+  <span class="zaehler" id="hq-status" aria-live="polite"></span>
+</div>
+
 <div class="hinweis" id="hinweis" hidden>
   <p id="hinweis-text"></p>
   <button type="button" class="knopf orange klein" id="hinweis-knopf"></button>
@@ -431,7 +444,7 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
         </div>
         <div class="plan" id="zt-entwurf" hidden>
           <p id="zt-entwurf-text"></p>
-          <div class="zt-knoepfe" style="margin-top:0">
+          <div class="zt-knoepfe ohne-abstand">
             <button type="button" class="knopf orange klein" id="zt-veroeffentlichen">Für alle veröffentlichen</button>
             <button type="button" class="knopf leise klein" id="zt-verwerfen">Verwerfen</button>
           </div>
@@ -801,7 +814,8 @@ function poZentralBeobachten(rueckruf, opt) {
     }).catch(function () { /* offline oder noch nicht eingerichtet: lokale Kopie gilt */ });
   }
 
-  if (opt.kopie !== false) { kopieLaden(); setInterval(kopieLaden, 30000); }
+  // Im HQ gibt es keine Kopie neben der Seite; dort zählt nur GitHub.
+  if (opt.kopie !== false && !window.PO_HQ) { kopieLaden(); setInterval(kopieLaden, 30000); }
   githubPruefen();
   setInterval(githubPruefen, opt.takt || 60000);
   return { jetzt: githubPruefen };
@@ -935,7 +949,10 @@ poStart(() => {
   // Alle per file:// geöffneten Seiten teilen sich IndexedDB. Die Schlüssel gelten deshalb pro
   // Overlay-Ordner (Pfad ohne Dateinamen) und bei der Sicherung zusätzlich pro Streamer-Datei.
   // Die alten festen Schlüssel 'daten' und 'ordner' aus 3.0.0 werden nicht blind übernommen.
-  const ORDNER_PFAD = decodeURIComponent(location.pathname).replace(/[^/]*$/, '');
+  // Im Phantom Order HQ gilt der Ordner pro Person, deren Overlay hier offen ist.
+  const HQ = window.PO_HQ && typeof window.PO_HQ.person === 'string' ? window.PO_HQ : null;
+  const HQ_API = HQ ? '/api/overlay/' + encodeURIComponent(HQ.person) : '';
+  const ORDNER_PFAD = HQ ? 'hq|' + HQ.person + '|' : decodeURIComponent(location.pathname).replace(/[^/]*$/, '');
   const STREAMER_DATEI = 'daten.js';
   const SCHLUESSEL_DATEN = 'daten|' + ORDNER_PFAD + '|' + STREAMER_DATEI;
   const SCHLUESSEL_ORDNER = 'ordner|' + ORDNER_PFAD;
@@ -1040,9 +1057,11 @@ poStart(() => {
       ausDatei = datenAusText(await (await datei.getFile()).text());
     } catch (e) { ausDatei = null; }
     if (ausDatei && ausDatei.geaendert >= daten.geaendert) {
+      const neuer = ausDatei.geaendert > daten.geaendert;
       daten = ausDatei;
       ungespeichert = false;
       allesAnzeigen();
+      if (neuer) hqPlanen();
       zustand = 'verbunden';
       zuletztGespeichert = null;
       statusZeigen();
@@ -1204,8 +1223,77 @@ poStart(() => {
     if (opt.liste) listeAnzeigen(opt.fokus);
     planAnzeigen();
     sicherungPlanen();
+    hqPlanen();
     if (ordner) speichernPlanen();
     else statusZeigen();
+  }
+
+  /* ---------------- Phantom Order HQ: Daten liegen auf dem HQ-Server ---------------- */
+  // Die Steuerung speichert jede Änderung im HQ und schreibt wie gewohnt daten.js in den verbundenen
+  // Overlay-Ordner. Änderungen von anderen (etwa einem Admin) holt sie alle 15 Sekunden ab.
+  let hqTimer = 0, hqSendet = false, hqNochmal = false, hqGesperrt = false;
+  function hqStatus(text) { const el = $('hq-status'); if (el) el.textContent = text; }
+  async function hqAntwort(r) {
+    const a = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error('Deine HQ-Anmeldung ist abgelaufen. Melde dich im HQ neu an und öffne das Overlay noch einmal.');
+    if (!r.ok) throw new Error(a.error || 'Das HQ ist gerade nicht erreichbar.');
+    return a;
+  }
+  const hqHolen = () => fetch(HQ_API, { cache: 'no-store', credentials: 'same-origin' }).then(hqAntwort);
+  function hqPlanen() {
+    if (!HQ || hqGesperrt) return;
+    clearTimeout(hqTimer);
+    hqStatus('Speichert im HQ …');
+    hqTimer = setTimeout(hqSenden, 600);
+  }
+  async function hqSenden() {
+    hqTimer = 0;
+    if (hqGesperrt) return;
+    if (hqSendet) { hqNochmal = true; return; }
+    hqSendet = true;
+    try {
+      const a = await fetch(HQ_API, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: daten }) }).then(hqAntwort);
+      if (a.stale) {
+        await hqAbgleich(true);
+        toast('Dieses Overlay wurde gerade an anderer Stelle geändert. Du siehst jetzt den neuesten Stand.');
+      } else {
+        hqStatus('Im HQ gespeichert um ' + uhrzeit(new Date()));
+      }
+    } catch (err) {
+      console.warn(err);
+      hqStatus('Nicht im HQ gespeichert');
+      toast(err.message || 'Speichern im HQ hat nicht geklappt.', 'Noch mal', hqPlanen);
+    } finally {
+      hqSendet = false;
+      if (hqNochmal) { hqNochmal = false; hqSenden(); }
+    }
+  }
+  async function hqAbgleich(immer) {
+    if (!HQ || hqGesperrt || (!immer && (hqSendet || hqTimer))) return;
+    let a;
+    try { a = await hqHolen(); } catch (err) { hqStatus(err.message); return; }
+    if (!a.data || (!immer && Number(a.changedAt) <= daten.geaendert)) return;
+    if (!immer && (hqSendet || hqTimer)) return;
+    daten = normalisieren(a.data);
+    allesAnzeigen();
+    vorschauSenden();
+    if (ordner) speichern();
+    hqStatus('Neuer Stand aus dem HQ um ' + uhrzeit(new Date()));
+  }
+  async function hqStart() {
+    $('hq-leiste').hidden = false;
+    $('hq-text').textContent = 'HQ: Overlay wird geladen …';
+    let a;
+    try { a = await hqHolen(); } catch (err) {
+      hqGesperrt = true;
+      $('hq-text').textContent = err.message + ' Bis dahin speichert die Steuerung nichts im HQ.';
+      return;
+    }
+    if (a.data) daten = normalisieren(a.data);
+    $('hq-text').textContent = (a.own ? 'Dein Overlay' : 'Overlay von ' + a.person.name) + '. Änderungen landen im HQ. Den Overlay-Ordner verbindest du auf dem PC, auf dem gestreamt wird.';
+    document.title = (a.own ? 'Dein Overlay' : 'Overlay von ' + a.person.name) + ' – Phantom Order HQ';
+    hqStatus(a.data ? 'Stand vom ' + new Date(a.changedAt).toLocaleString('de-DE') : 'Noch nichts im HQ gespeichert');
+    setInterval(() => hqAbgleich(false), 15000);
   }
 
   /* ---------------- Vorschau ---------------- */
@@ -2714,14 +2802,16 @@ poStart(() => {
   }
 
   addEventListener('beforeunload', (e) => {
-    if ((zustand === 'download' && ungespeichert) || entwurfOffen) { e.preventDefault(); e.returnValue = ''; }
+    if ((zustand === 'download' && ungespeichert && !HQ) || entwurfOffen || (HQ && (hqTimer || hqSendet))) { e.preventDefault(); e.returnValue = ''; }
   });
 
   async function start() {
     const ausDatei = window.PO_DATEN ? normalisieren(window.PO_DATEN) : null;
     let sicherung = null;
-    try { const s = await idbLesen(SCHLUESSEL_DATEN); if (s) sicherung = normalisieren(s); } catch (e) { sicherung = null; }
-    if (sicherung && (!ausDatei || sicherung.geaendert > ausDatei.geaendert)) {
+    if (!HQ) { try { const s = await idbLesen(SCHLUESSEL_DATEN); if (s) sicherung = normalisieren(s); } catch (e) { sicherung = null; } }
+    if (HQ) {
+      await hqStart();
+    } else if (sicherung && (!ausDatei || sicherung.geaendert > ausDatei.geaendert)) {
       daten = sicherung;
       ungespeichert = true;
     } else if (ausDatei) {
@@ -2741,10 +2831,14 @@ poStart(() => {
 
   window.PO_PANEL = { panelZeichnen, sponsorPanelZeichnen, personenPanelZeichnen, VORLAGEN, slug };
 
-  const skript = document.createElement('script');
-  skript.src = 'daten.js?t=' + Date.now();
-  skript.onload = skript.onerror = () => { skript.remove(); start(); };
-  document.head.appendChild(skript);
+  if (HQ) {
+    start();
+  } else {
+    const skript = document.createElement('script');
+    skript.src = 'daten.js?t=' + Date.now();
+    skript.onload = skript.onerror = () => { skript.remove(); start(); };
+    document.head.appendChild(skript);
+  }
 });
 </script>
 </body>

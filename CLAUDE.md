@@ -44,6 +44,12 @@ Installationen ab 3.0.0 laden beim Start `overlay/version.js` von `https://raw.g
 - Die Steuerung schreibt neue Dateien aus `overlay/dateien.json` in den verbundenen Ordner, `version.js` zuletzt.
 - Zum Testen ohne Abruf bei GitHub die Seite mit `?lokal` öffnen.
 
+## Im Phantom Order HQ (ab 3.1.0)
+
+- Das HQ (`E:\esport\Phantom-Order-HQ`) liefert die gebauten Seiten unter `/overlay/` aus. Sein Skript `scripts/overlay-import.mjs` zieht Inline-Skripte und -Styles in eigene Dateien (strenge CSP) und setzt `window.PO_HQ = { person }` davor. Deshalb keine `style="…"`-Attribute, keine Inline-Handler und kein `javascript:` in den Seiten.
+- Mit `window.PO_HQ`: lader.js ersetzt die Seite nicht und prüft nicht alle 20 Minuten, zentral.js lädt keine `sponsoren-zentral.js`, die Steuerung lädt und speichert über `/api/overlay/<person>` (Leiste `#hq-leiste`), gleicht alle 15 Sekunden ab und schreibt weiter `daten.js` in den verbundenen Ordner.
+- Nach Änderungen hier: bauen, testen, im HQ importieren und dort den Selbsttest laufen lassen.
+
 ## Zentrale Sponsoren (ab 3.1.0)
 
 Entscheidung des Nutzers vom 14. Dezember 2026: Die Sponsoren-Einblendung wird zentral von Berechtigten geschaltet, alles andere macht jeder Streamer selbst. Weiter ohne Server und ohne Kosten.
