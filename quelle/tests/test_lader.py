@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from conftest import GITHUB, PAKET, VERSION, adresse, daten_schreiben
+from conftest import GITHUB, PAKET, VERSION, ZENTRAL_AUS, adresse, daten_schreiben, zentral_umstellen
 
 NEU = '9.9.9'
 
@@ -46,6 +46,7 @@ def testserver(tmp_path):
     entfernt = wurzel / 'overlay'
     shutil.copytree(PAKET, entfernt, ignore=shutil.ignore_patterns('daten.js'))
     quelle_umstellen(entfernt, url, NEU)
+    zentral_umstellen(entfernt, ZENTRAL_AUS)
 
     def stoppen():
         srv.shutdown()

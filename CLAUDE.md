@@ -6,7 +6,7 @@ Overlays für OBS (Facecam-Rahmen, Sponsoren-Einblendung, Starting-, Pause- und 
 
 ## Aufbau
 
-- `quelle/src/` – Quellen: `facecam.html`, `sponsoren.html`, `szene.html` (Vorlage für `starting`, `pause`, `offline`), `steuerung.html`, `gemeinsam.js` (Daten laden, Augen-Animation), `lader.js` (Auto-Update).
+- `quelle/src/` – Quellen: `facecam.html`, `sponsoren.html`, `szene.html` (Vorlage für `starting`, `pause`, `offline`), `steuerung.html`, `gemeinsam.js` (Daten laden, Augen-Animation), `lader.js` (Auto-Update), `zentral.js` (zentrale Sponsoren).
 - `quelle/assets/` – eingebettete Schrift (Roboto schmal, Subset, OFL), Logo-Pfade (`logo_parts.json`), Beispieldaten `daten-beispiel.js`.
 - `quelle/werkzeuge/` – `build.py`, `panels_rendern.py`, `make_fonts.py`, `split_logo.py`.
 - `quelle/tests/` – Browser-Tests mit pytest und Playwright.
@@ -43,6 +43,16 @@ Installationen ab 3.0.0 laden beim Start `overlay/version.js` von `https://raw.g
 - Seiten-Code läuft in `poStart(...)`. Auf oberster Ebene der Skripte kein `const` oder `let`, nur `var` oder `window.…`: Beim Ersetzen bleibt das Fenster bestehen, doppelte Deklarationen würden abbrechen.
 - Die Steuerung schreibt neue Dateien aus `overlay/dateien.json` in den verbundenen Ordner, `version.js` zuletzt.
 - Zum Testen ohne Abruf bei GitHub die Seite mit `?lokal` öffnen.
+
+## Zentrale Sponsoren (ab 3.1.0)
+
+Entscheidung des Nutzers vom 14. Dezember 2026: Die Sponsoren-Einblendung wird zentral von Berechtigten geschaltet, alles andere macht jeder Streamer selbst. Weiter ohne Server und ohne Kosten.
+
+- Daten liegen im eigenen öffentlichen Repo `Halodri99/phantom-order-sponsoren`: `sponsoren.json` (`{version, geaendert, sponsoren: {...}}`, Format wie `PO_DATEN.sponsoren`) und `stand.json` (`{geaendert}`). Nur Daten, nie Code.
+- `quelle/src/zentral.js` (in `sponsoren.html` und `steuerung.html` eingebaut) lädt per `fetch` als JSON, prüft mit `poZentralPruefen()` (Logos nur `data:image/…`) und fragt `stand.json` jede Minute ab. Offline gilt die Kopie `sponsoren-zentral.js`, die die Steuerung in den Overlay-Ordner schreibt (nie ins Repo, nie in `dateien.json`).
+- Zentral sind Liste, Reihenfolge, An/Aus, Modus, Takt, Überschrift. Pro Streamer bleibt nur „Jetzt zeigen“ (`daten.sponsoren.befehl`, verweist auf die zentrale ID). Die eigene Liste in `daten.js` dient nur noch den Panels; ohne zentrale Liste ist sie wie früher auch die Stream-Liste.
+- Veröffentlichen: Steuerung schreibt über die GitHub-Contents-API mit einem Fine-grained token des Berechtigten (nur dieses Repo, Contents read/write), gespeichert in IndexedDB (`github-schluessel`). Erst `sponsoren.json`, dann `stand.json`.
+- Tests fragen nie das echte Repo ab (`zentral_umstellen` in `conftest.py`), die API wird in `test_zentral.py` abgefangen.
 
 ## Daten im lokalen Modus
 

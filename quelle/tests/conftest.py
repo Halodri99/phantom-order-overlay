@@ -19,6 +19,9 @@ PAKET = WURZEL / 'overlay'
 BEISPIEL = WURZEL / 'quelle' / 'assets' / 'daten-beispiel.js'
 VERSION = (WURZEL / 'quelle' / 'VERSION').read_text(encoding='utf-8').strip()
 GITHUB = 'https://raw.githubusercontent.com/Halodri99/phantom-order-overlay/main/overlay/'
+# Zentrale Sponsoren (quelle/src/zentral.js). In Tests nie das echte Repo abfragen.
+ZENTRAL = 'https://raw.githubusercontent.com/Halodri99/phantom-order-sponsoren/main/'
+ZENTRAL_AUS = 'http://127.0.0.1:65531/zentral/'
 
 # Meldungen, die im lokalen Modus erwartet sind: fehlende daten.js, abgeschalteter Testserver
 HARMLOS = ('ERR_FILE_NOT_FOUND', 'ERR_CONNECTION_REFUSED')
@@ -83,11 +86,21 @@ def browser():
         b.close()
 
 
+def zentral_umstellen(ordner, url):
+    """Lässt die Seiten die zentralen Sponsoren von url statt vom echten Repo holen."""
+    for datei in Path(ordner).glob('*.html'):
+        text = datei.read_text(encoding='utf-8')
+        neu = text.replace(ZENTRAL, url).replace(ZENTRAL_AUS, url)
+        if neu != text:
+            datei.write_text(neu, encoding='utf-8')
+
+
 @pytest.fixture
 def paket(tmp_path):
-    """Frische Kopie des gebauten Pakets, ohne daten.js."""
+    """Frische Kopie des gebauten Pakets, ohne daten.js. Zentrale Sponsoren gibt es darin nicht."""
     ziel = tmp_path / 'overlay'
-    shutil.copytree(PAKET, ziel, ignore=shutil.ignore_patterns('daten.js'))
+    shutil.copytree(PAKET, ziel, ignore=shutil.ignore_patterns('daten.js', 'sponsoren-zentral.js'))
+    zentral_umstellen(ziel, ZENTRAL_AUS)
     return ziel
 
 

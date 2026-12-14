@@ -12,6 +12,9 @@ Was im Ordner liegt
                    Das Hochkant-Panel mit bis zu drei Personen erstellst du in der Steuerung.
 - daten.js         Deine Einstellungen, Sponsoren und Fotos. Die Steuerung legt diese Datei an.
                    Sie bleibt immer auf deinem PC und wird von Updates nie angefasst.
+- sponsoren-zentral.js  Kopie der zentralen Sponsoren für den Fall, dass das Internet fehlt.
+                   Die Steuerung legt sie an. Die Sponsoren im Stream kommen für alle Streamer
+                   zentral von GitHub, mit "Jetzt zeigen" blendest du einen sofort ein.
 
 Automatische Updates
 Neue Versionen kommen von GitHub (github.com/Halodri99/phantom-order-overlay):

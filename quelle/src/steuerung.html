@@ -136,8 +136,18 @@ code { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; font-siz
 .feldreihe { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; }
 .feldreihe .feld { flex: 1 1 160px; }
 .feldreihe .feld.schmal { flex: 0 0 150px; }
-input[type="text"], input[type="number"], input[type="time"] { width: 100%; min-height: 40px; padding: 8px 12px; background: #000; border: 1px solid var(--stahl); border-radius: 0; color: var(--bein); }
-input[type="text"]:focus, input[type="number"]:focus, input[type="time"]:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+input[type="text"], input[type="number"], input[type="time"], input[type="password"] { width: 100%; min-height: 40px; padding: 8px 12px; background: #000; border: 1px solid var(--stahl); border-radius: 0; color: var(--bein); }
+input[type="text"]:focus, input[type="number"]:focus, input[type="time"]:focus, input[type="password"]:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange); }
+input:disabled { opacity: 0.55; cursor: not-allowed; }
+.schalter:has(input:disabled), .segmentwahl label:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+/* Zentrale Sponsoren: ohne Berechtigung nur ansehen und „Jetzt zeigen“ */
+.zt-knoepfe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+#zt-ansicht { margin-top: 14px; }
+#zt-anmelden { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--eisen); }
+#zt-entwurf { margin-top: 14px; }
+#tab-sponsoren.nur-lesen .reihenfolge, #tab-sponsoren.nur-lesen .bearbeiten, #tab-sponsoren.nur-lesen .entfernen,
+#tab-sponsoren.nur-lesen #sp-ablage, #tab-sponsoren.nur-lesen #sp-jetzt, #tab-sponsoren.nur-lesen .editor,
+#tab-sponsoren.eigene-liste #sp-einblendung, #tab-sponsoren.eigene-liste .zeigen { display: none; }
 .feldreihe .knopf { margin-bottom: 14px; }
 .untertitel { margin: 22px 0 10px; font: 800 18px/1.1 var(--display); letter-spacing: 0.01em; }
 .screenwahl { margin-bottom: 16px; }
@@ -327,7 +337,35 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 
     <!-- Sponsoren -->
     <div class="tab" id="tab-sponsoren" role="tabpanel" aria-labelledby="reiter-sponsoren">
-      <div class="karte">
+      <div class="karte" id="zt-karte">
+        <div class="karte-kopf"><h2>Zentrale Sponsoren</h2><span class="zaehler" id="zt-stand"></span></div>
+        <p class="hilfe" id="zt-text" aria-live="polite"></p>
+        <div class="segmentwahl" id="zt-ansicht" role="radiogroup" aria-label="Welche Liste" hidden>
+          <label><input type="radio" name="zt-ansicht" value="zentral" checked><span>Im Stream (zentral)</span></label>
+          <label><input type="radio" name="zt-ansicht" value="eigen"><span>Logos für meine Panels</span></label>
+        </div>
+        <div class="plan" id="zt-entwurf" hidden>
+          <p id="zt-entwurf-text"></p>
+          <div class="zt-knoepfe" style="margin-top:0">
+            <button type="button" class="knopf orange klein" id="zt-veroeffentlichen">Für alle veröffentlichen</button>
+            <button type="button" class="knopf leise klein" id="zt-verwerfen">Verwerfen</button>
+          </div>
+        </div>
+        <div class="zt-knoepfe" id="zt-knoepfe">
+          <button type="button" class="knopf klein" id="zt-bearbeiten">Zentral bearbeiten</button>
+          <button type="button" class="knopf leise klein" id="zt-abmelden" hidden>Abmelden</button>
+        </div>
+        <div id="zt-anmelden" hidden>
+          <p class="hilfe">Nur für Berechtigte. Du brauchst einen GitHub-Zugangsschlüssel (Fine-grained token) mit Schreibrecht für <b>Contents</b> im Repo <code id="zt-repo"></code>. Er bleibt nur in diesem Browser auf diesem PC.</p>
+          <label class="feld"><span>Zugangsschlüssel</span><input type="password" id="zt-token" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+          <div class="zt-knoepfe">
+            <button type="button" class="knopf orange klein" id="zt-anmelden-los">Anmelden</button>
+            <button type="button" class="knopf leise klein" id="zt-anmelden-abbrechen">Abbrechen</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="karte" id="sp-einblendung">
         <div class="karte-kopf">
           <h2>Einblendung im Stream</h2>
           <label class="schalter"><input type="checkbox" id="sp-aktiv"><span class="spur" aria-hidden="true"></span><span id="sp-aktiv-text">An</span></label>
@@ -351,7 +389,7 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
       </div>
 
       <div class="karte">
-        <div class="karte-kopf"><h2>Sponsoren</h2><span class="zaehler" id="sp-zaehler"></span></div>
+        <div class="karte-kopf"><h2 id="sp-liste-titel">Sponsoren</h2><span class="zaehler" id="sp-zaehler"></span></div>
         <p class="leer" id="sp-leer" hidden>Noch keine Sponsoren. Zieh ein Logo in das Feld unten oder klick auf „Sponsor hinzufügen“.</p>
         <ul class="sponsorliste" id="sp-liste"></ul>
         <div class="ablage" id="sp-ablage">
@@ -577,6 +615,7 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 </template>
 
 <script>/*@LOGO_JS@*/</script>
+<script>/*@ZENTRAL@*/</script>
 <script>
 poStart(() => {
   'use strict';
@@ -684,6 +723,22 @@ poStart(() => {
   let ungespeichert = false;
   let zustand = KANN_ORDNER ? 'getrennt' : 'download';
   let zuletztGespeichert = null;
+
+  /* Zentrale Sponsoren (siehe zentral.js). Ohne zentrale Liste bleibt alles wie bisher:
+     Die eigene Liste in daten.js ist dann auch die Liste im Stream. */
+  let zentral = null;          // zuletzt geladene zentrale Fassung
+  let zentralVonGithub = false;
+  let entwurf = null;          // Bearbeitung durch Berechtigte, noch nicht veröffentlicht
+  let entwurfBasis = 0;        // Stand der zentralen Fassung, auf der der Entwurf aufbaut
+  let entwurfOffen = false;    // Entwurf hat Änderungen
+  let veroeffentlichtGerade = false;
+  let spAnsicht = 'zentral';   // 'zentral' oder 'eigen' (Logos für die Panels)
+  let ghSchluessel = null;     // GitHub-Zugangsschlüssel, nur in diesem Browser
+  let kopieStand = -1;         // Stand der zuletzt geschriebenen sponsoren-zentral.js
+  function zentralVorhanden() { return !!(entwurf || zentral); }
+  function zentralSicht() { return spAnsicht === 'zentral' && zentralVorhanden(); }
+  function SP() { return zentralSicht() ? (entwurf || zentral).sponsoren : daten.sponsoren; }
+  function bearbeitbar() { return !zentralSicht() || !!entwurf; }
 
   /* ---------------- Speicher im Browser (Ordner-Zugriff und Sicherung) ---------------- */
   // Alle per file:// geöffneten Seiten teilen sich IndexedDB. Die Schlüssel gelten deshalb pro
@@ -803,6 +858,8 @@ poStart(() => {
     } else {
       await speichern();
     }
+    kopieStand = -1;
+    kopieSchreiben();
     updatePruefen(false);
   }
 
@@ -980,6 +1037,7 @@ poStart(() => {
   function vorschauSenden() {
     const fs = $('frame-sponsoren').contentWindow, ff = $('frame-facecam').contentWindow, fz = $('frame-szene').contentWindow;
     const v = structuredClone(daten);
+    v.sponsoren = structuredClone(SP());
     v.sponsoren.modus = 'dauerhaft';
     v.sponsoren.aktiv = true;
     try { if (fs) fs.postMessage({ typ: 'po-daten', daten: v }, '*'); } catch (e) { /* Vorschau nicht bereit */ }
@@ -995,13 +1053,15 @@ poStart(() => {
 
   function buehneInfo() {
     const modus = $('buehne').dataset.modus;
-    const sp = daten.sponsoren;
+    const sp = SP();
     let t = '';
     if (modus === 'sponsoren') {
       t = sp.modus === 'intervall'
         ? `Die Vorschau zeigt die Karte die ganze Zeit. Im Stream erscheint sie alle ${sp.minuten} Minuten.`
         : 'So sieht die Sponsoren-Einblendung im Stream aus.';
       if (!sp.aktiv) t = 'Die Einblendung ist ausgeschaltet. Die Vorschau zeigt sie trotzdem, damit du sie bearbeiten kannst.';
+      if (zentralVorhanden() && spAnsicht === 'eigen') t = 'Vorschau deiner Panel-Logos. Im Stream laufen die zentralen Sponsoren.';
+      else if (entwurf) t = 'Vorschau deines Entwurfs. Im Stream ist er erst nach „Für alle veröffentlichen“.';
     } else if (modus === 'facecam') t = 'Der Rahmen über einem Platzhalter für dein Kamerabild.';
     else if (modus === 'panel') t = 'Twitch zeigt das Panel mit 320 × 100 Pixeln unter deinem Stream an.';
     else if (modus === 'hochkant') t = 'Twitch zeigt das Hochkant-Panel mit 320 × 480 Pixeln unter deinem Stream an.';
@@ -1014,7 +1074,7 @@ poStart(() => {
   const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   function planText() {
-    const sp = daten.sponsoren;
+    const sp = SP();
     const aktive = sp.liste.filter((s) => s.aktiv).length;
     if (!sp.aktiv) return 'Die Einblendung ist aus. Im Stream ist davon gerade nichts zu sehen.';
     if (!aktive) return 'Kein Sponsor ist eingeschaltet. Füg einen hinzu oder schalte einen ein.';
@@ -1030,13 +1090,13 @@ poStart(() => {
   function planAnzeigen() {
     if (aktiverTab === 'screens') screenStatus();
     $('sp-plan').textContent = planText();
-    $('sp-jetzt').textContent = daten.sponsoren.modus === 'intervall' ? 'Jetzt einblenden' : 'Von vorn starten';
-    $('sp-jetzt').disabled = !daten.sponsoren.aktiv || !daten.sponsoren.liste.some((s) => s.aktiv);
+    $('sp-jetzt').textContent = SP().modus === 'intervall' ? 'Jetzt einblenden' : 'Von vorn starten';
+    $('sp-jetzt').disabled = !SP().aktiv || !SP().liste.some((s) => s.aktiv);
     buehneInfo();
   }
 
   function einstellungenAnzeigen() {
-    const sp = daten.sponsoren;
+    const sp = SP();
     $('sp-aktiv').checked = sp.aktiv;
     $('sp-aktiv-text').textContent = sp.aktiv ? 'An' : 'Aus';
     for (const r of document.querySelectorAll('input[name="sp-modus"]')) r.checked = r.value === sp.modus;
@@ -1044,33 +1104,35 @@ poStart(() => {
     if (document.activeElement !== $('sp-minuten')) $('sp-minuten').value = sp.minuten;
     if (document.activeElement !== $('sp-sekunden')) $('sp-sekunden').value = sp.sekunden;
     if (document.activeElement !== $('sp-ueberschrift')) $('sp-ueberschrift').value = sp.ueberschrift;
+    const gesperrt = !bearbeitbar();
+    for (const el of $('sp-einblendung').querySelectorAll('input')) el.disabled = gesperrt;
   }
 
-  $('sp-aktiv').addEventListener('change', (e) => { daten.sponsoren.aktiv = e.target.checked; einstellungenAnzeigen(); geaendert(); });
+  $('sp-aktiv').addEventListener('change', (e) => { SP().aktiv = e.target.checked; einstellungenAnzeigen(); spGeaendert(); });
   for (const r of document.querySelectorAll('input[name="sp-modus"]')) {
-    r.addEventListener('change', (e) => { daten.sponsoren.modus = e.target.value; einstellungenAnzeigen(); geaendert(); });
+    r.addEventListener('change', (e) => { SP().modus = e.target.value; einstellungenAnzeigen(); spGeaendert(); });
   }
   function zahlFeld(id, schluessel, min, max) {
     const el = $(id);
     el.addEventListener('input', () => {
       const v = parseInt(el.value, 10);
-      if (v >= min && v <= max && v !== daten.sponsoren[schluessel]) { daten.sponsoren[schluessel] = v; geaendert(); }
+      if (v >= min && v <= max && v !== SP()[schluessel]) { SP()[schluessel] = v; spGeaendert(); }
     });
     el.addEventListener('change', () => {
       const v = parseInt(el.value, 10);
-      const neu = klemmen(Number.isFinite(v) ? v : daten.sponsoren[schluessel], min, max);
+      const neu = klemmen(Number.isFinite(v) ? v : SP()[schluessel], min, max);
       el.value = neu;
-      if (neu !== daten.sponsoren[schluessel]) { daten.sponsoren[schluessel] = neu; geaendert(); }
+      if (neu !== SP()[schluessel]) { SP()[schluessel] = neu; spGeaendert(); }
     });
   }
   zahlFeld('sp-minuten', 'minuten', 1, 240);
   zahlFeld('sp-sekunden', 'sekunden', 3, 120);
-  $('sp-ueberschrift').addEventListener('input', (e) => { daten.sponsoren.ueberschrift = e.target.value.slice(0, 24); geaendert(); });
+  $('sp-ueberschrift').addEventListener('input', (e) => { SP().ueberschrift = e.target.value.slice(0, 24); spGeaendert(); });
   $('sp-jetzt').addEventListener('click', () => {
-    daten.sponsoren.anker = Date.now();
-    daten.sponsoren.befehl = null;
-    geaendert();
-    toast(daten.sponsoren.modus === 'intervall' ? 'Die Sponsoren laufen jetzt einmal durch. Danach zählt der Abstand neu.' : 'Die Reihe beginnt wieder beim ersten Sponsor.');
+    SP().anker = Date.now();
+    SP().befehl = null;
+    spGeaendert();
+    toast(SP().modus === 'intervall' ? 'Die Sponsoren laufen jetzt einmal durch. Danach zählt der Abstand neu.' : 'Die Reihe beginnt wieder beim ersten Sponsor.');
   });
 
   /* ---------------- Sponsoren: Liste ---------------- */
@@ -1107,6 +1169,7 @@ poStart(() => {
     li.querySelector('.runter').disabled = i === n - 1;
     const schalter = li.querySelector('.aktiv');
     schalter.checked = s.aktiv;
+    schalter.disabled = !bearbeitbar();
     schalter.setAttribute('aria-label', `${s.name || 'Sponsor'} im Stream zeigen`);
     li.querySelector('.zeigen').disabled = !s.aktiv;
     li.querySelector('.f-name').value = s.name;
@@ -1117,15 +1180,19 @@ poStart(() => {
   }
 
   function zaehlerAnzeigen() {
-    const l = daten.sponsoren.liste;
+    const l = SP().liste;
     const a = l.filter((s) => s.aktiv).length;
     $('sp-zaehler').textContent = l.length ? `${a} von ${l.length} eingeschaltet` : '';
   }
 
   function listeAnzeigen(fokus) {
+    const tab = $('tab-sponsoren');
+    tab.classList.toggle('nur-lesen', !bearbeitbar());
+    tab.classList.toggle('eigene-liste', zentralVorhanden() && spAnsicht === 'eigen');
+    $('sp-liste-titel').textContent = zentralVorhanden() && spAnsicht === 'eigen' ? 'Logos für deine Panels' : 'Sponsoren';
     const ul = $('sp-liste');
     ul.textContent = '';
-    const liste = daten.sponsoren.liste;
+    const liste = SP().liste;
     liste.forEach((s, i) => ul.appendChild(zeileBauen(s, i, liste.length)));
     $('sp-leer').hidden = liste.length > 0;
     zaehlerAnzeigen();
@@ -1138,18 +1205,18 @@ poStart(() => {
     }
   }
 
-  const sponsorFinden = (id) => daten.sponsoren.liste.find((s) => s.id === id);
+  const sponsorFinden = (id) => SP().liste.find((s) => s.id === id);
 
   function entfernen(id) {
-    const liste = daten.sponsoren.liste;
+    const liste = SP().liste;
     const i = liste.findIndex((s) => s.id === id);
     if (i < 0) return;
     const [s] = liste.splice(i, 1);
     offen.delete(id);
-    geaendert({ liste: true });
+    spGeaendert({ liste: true });
     toast(`„${s.name || 'Sponsor'}“ ist entfernt.`, 'Rückgängig', () => {
-      daten.sponsoren.liste.splice(Math.min(i, daten.sponsoren.liste.length), 0, s);
-      geaendert({ liste: true });
+      SP().liste.splice(Math.min(i, SP().liste.length), 0, s);
+      spGeaendert({ liste: true });
     });
   }
 
@@ -1160,17 +1227,21 @@ poStart(() => {
     if (!li) return;
     const id = li.dataset.id, s = sponsorFinden(id);
     if (!s) return;
-    const liste = daten.sponsoren.liste, i = liste.indexOf(s);
+    if (!bearbeitbar() && !knopf.classList.contains('zeigen')) return;
+    const liste = SP().liste, i = liste.indexOf(s);
     if (knopf.classList.contains('hoch') && i > 0) {
       [liste[i - 1], liste[i]] = [liste[i], liste[i - 1]];
-      geaendert({ liste: true, fokus: { id, sel: '.hoch' } });
+      spGeaendert({ liste: true, fokus: { id, sel: '.hoch' } });
     } else if (knopf.classList.contains('runter') && i < liste.length - 1) {
       [liste[i + 1], liste[i]] = [liste[i], liste[i + 1]];
-      geaendert({ liste: true, fokus: { id, sel: '.runter' } });
+      spGeaendert({ liste: true, fokus: { id, sel: '.runter' } });
     } else if (knopf.classList.contains('zeigen')) {
+      // „Jetzt zeigen“ darf jeder Streamer, auch bei zentralen Sponsoren. Es landet nur in seiner daten.js.
       daten.sponsoren.befehl = { typ: 'zeigen', id, zeit: Date.now() };
       geaendert();
-      toast(`„${s.name || 'Sponsor'}“ ist jetzt ${daten.sponsoren.sekunden} Sekunden im Stream zu sehen.`);
+      toast(ordner
+        ? `„${s.name || 'Sponsor'}“ ist jetzt ${SP().sekunden} Sekunden in deinem Stream zu sehen.`
+        : `„${s.name || 'Sponsor'}“ erscheint im Stream, sobald der Overlay-Ordner verbunden ist.`);
     } else if (knopf.classList.contains('bearbeiten')) {
       if (offen.has(id)) offen.delete(id); else offen.add(id);
       editorUmschalten(li, id);
@@ -1184,7 +1255,7 @@ poStart(() => {
 
   $('sp-liste').addEventListener('change', async (e) => {
     const li = e.target.closest('.sponsor');
-    if (!li) return;
+    if (!li || !bearbeitbar()) return;
     const s = sponsorFinden(li.dataset.id);
     if (!s) return;
     if (e.target.classList.contains('aktiv')) {
@@ -1192,11 +1263,11 @@ poStart(() => {
       li.classList.toggle('inaktiv', !s.aktiv);
       li.querySelector('.zeigen').disabled = !s.aktiv;
       zaehlerAnzeigen();
-      geaendert();
+      spGeaendert();
     } else if (e.target.type === 'radio') {
       s.hintergrund = e.target.value;
       zeileFuellen(li, s);
-      geaendert();
+      spGeaendert();
     } else if (e.target.classList.contains('f-datei')) {
       const f = e.target.files[0];
       e.target.value = '';
@@ -1206,11 +1277,11 @@ poStart(() => {
 
   $('sp-liste').addEventListener('input', (e) => {
     const li = e.target.closest('.sponsor');
-    if (!li) return;
+    if (!li || !bearbeitbar()) return;
     const s = sponsorFinden(li.dataset.id);
     if (!s) return;
-    if (e.target.classList.contains('f-name')) { s.name = e.target.value.slice(0, 40); zeileFuellen(li, s); geaendert(); }
-    else if (e.target.classList.contains('f-text')) { s.text = e.target.value.slice(0, 80); zeileFuellen(li, s); geaendert(); }
+    if (e.target.classList.contains('f-name')) { s.name = e.target.value.slice(0, 40); zeileFuellen(li, s); spGeaendert(); }
+    else if (e.target.classList.contains('f-text')) { s.text = e.target.value.slice(0, 80); zeileFuellen(li, s); spGeaendert(); }
   });
 
   const hatDateien = (e) => !!(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
@@ -1315,22 +1386,24 @@ poStart(() => {
     : 'Die Datei lässt sich nicht als Logo verwenden. Nimm PNG, JPG, WebP oder SVG.';
 
   async function logoSetzen(s, datei, li) {
+    if (!bearbeitbar()) return;
     try {
       s.logo = await logoVerarbeiten(datei);
       if (li) zeileFuellen(li, s);
-      geaendert({ liste: !li });
+      spGeaendert({ liste: !li });
     } catch (err) {
       toast(logoFehlerText(err));
     }
   }
 
   async function sponsorenAusDateien(dateien) {
+    if (!bearbeitbar()) return;
     let neu = 0, letzte = null;
     for (const f of dateien) {
       try {
         const logo = await logoVerarbeiten(f);
         const s = { id: neueId(), name: '', text: '', logo, hintergrund: 'weiss', aktiv: true };
-        daten.sponsoren.liste.push(s);
+        SP().liste.push(s);
         neu += 1;
         letzte = s.id;
       } catch (err) {
@@ -1339,7 +1412,7 @@ poStart(() => {
     }
     if (!neu) return;
     offen.add(letzte);
-    geaendert({ liste: true, fokus: { id: letzte, sel: '.f-name' } });
+    spGeaendert({ liste: true, fokus: { id: letzte, sel: '.f-name' } });
     toast(neu === 1 ? 'Sponsor ist drin und läuft schon mit. Gib ihm noch einen Namen, wenn du magst.' : `${neu} Sponsoren sind drin und laufen schon mit.`);
   }
 
@@ -1350,12 +1423,244 @@ poStart(() => {
     if (dateien.length) sponsorenAusDateien(dateien);
   });
   $('sp-neu-ohne').addEventListener('click', () => {
+    if (!bearbeitbar()) return;
     const s = { id: neueId(), name: '', text: '', logo: '', hintergrund: 'weiss', aktiv: false };
-    daten.sponsoren.liste.push(s);
+    SP().liste.push(s);
     offen.add(s.id);
-    geaendert({ liste: true, fokus: { id: s.id, sel: '.f-name' } });
+    spGeaendert({ liste: true, fokus: { id: s.id, sel: '.f-name' } });
     toast('Der neue Sponsor ist noch ausgeschaltet. Schalte ihn ein, sobald er fertig ist.');
   });
+
+  /* ---------------- Zentrale Sponsoren ---------------- */
+  const ZQ = PO_ZENTRAL_QUELLE;
+  $('zt-repo').textContent = ZQ.repo;
+
+  function spGeaendert(opt = {}) {
+    if (!zentralSicht()) { geaendert(opt); return; }
+    if (!entwurf) return;
+    entwurfOffen = true;
+    vorschauSenden();
+    if (opt.liste) listeAnzeigen(opt.fokus);
+    planAnzeigen();
+    zentralAnzeigen();
+  }
+
+  function spAllesAnzeigen() {
+    einstellungenAnzeigen();
+    listeAnzeigen();
+    planAnzeigen();
+    vorschauSenden();
+    zentralAnzeigen();
+  }
+
+  const datumText = (ms) => new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  function zentralAnzeigen() {
+    const da = zentralVorhanden();
+    $('zt-ansicht').hidden = !da;
+    for (const r of document.querySelectorAll('input[name="zt-ansicht"]')) r.checked = r.value === spAnsicht;
+    $('zt-stand').textContent = zentral && zentral.geaendert ? 'Stand ' + datumText(zentral.geaendert) : '';
+    let t;
+    if (entwurf) t = 'Du bearbeitest die zentrale Liste. Bei den Streamern kommt sie erst an, wenn du sie veröffentlichst.';
+    else if (!da) t = 'Noch keine zentrale Liste. Bis dahin läuft im Stream die Liste unten. Wer berechtigt ist, legt sie mit „Zentral bearbeiten“ an.';
+    else if (spAnsicht === 'eigen') t = 'Diese Logos nutzt du nur für deine Twitch-Panels und das Hochkant-Panel. Im Stream laufen die zentralen Sponsoren.';
+    else t = 'Diese Sponsoren laufen bei allen Streamern. Ändern können sie nur Berechtigte. Mit „Jetzt zeigen“ blendest du einen Sponsor sofort in deinem Stream ein.'
+      + (zentralVonGithub ? '' : ' Gerade keine Verbindung zu GitHub, es gilt der zuletzt geladene Stand.');
+    $('zt-text').textContent = t;
+    $('zt-entwurf').hidden = !entwurf;
+    $('zt-entwurf-text').textContent = veroeffentlichtGerade ? 'Wird veröffentlicht …'
+      : entwurfOffen ? 'Deine Änderungen sind noch nicht veröffentlicht.' : 'Noch keine Änderungen.';
+    $('zt-veroeffentlichen').disabled = !entwurfOffen || veroeffentlichtGerade;
+    $('zt-verwerfen').disabled = veroeffentlichtGerade;
+    $('zt-knoepfe').hidden = !!entwurf;
+    $('zt-abmelden').hidden = !ghSchluessel;
+  }
+
+  for (const r of document.querySelectorAll('input[name="zt-ansicht"]')) {
+    r.addEventListener('change', (e) => { spAnsicht = e.target.value; spAllesAnzeigen(); });
+  }
+
+  // Kopie im Overlay-Ordner, damit die Einblendung auch ohne Internet die zentralen Sponsoren zeigt
+  async function kopieSchreiben() {
+    if (!ordner || !zentral || !zentralVonGithub || zentral.geaendert === kopieStand) return;
+    try {
+      const datei = await ordner.getFileHandle(ZQ.kopie, { create: true });
+      const w = await datei.createWritable();
+      await w.write('/* Phantom Order Overlay: Kopie der zentralen Sponsoren. Schreibt die Steuerung, nicht von Hand ändern. */\nwindow.PO_ZENTRAL = ' + JSON.stringify(zentral) + ';\n');
+      await w.close();
+      kopieStand = zentral.geaendert;
+    } catch (e) { console.warn('Kopie der zentralen Sponsoren nicht geschrieben', e); }
+  }
+
+  function zentralErhalten(d, vonGithub) {
+    if (!vonGithub && zentralVonGithub) return;
+    if (vonGithub) zentralVonGithub = true;
+    const neu = !zentral || zentral.geaendert !== d.geaendert;
+    zentral = d;
+    kopieSchreiben();
+    if (entwurf && neu && d.geaendert > entwurfBasis && vonGithub) {
+      toast('Jemand anderes hat die zentralen Sponsoren gerade geändert. Beim Veröffentlichen fragt die Steuerung nach.');
+    }
+    if (!entwurf) spAllesAnzeigen(); else zentralAnzeigen();
+  }
+
+  /* GitHub */
+  function b64(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function ausB64(s) {
+    const bin = atob(String(s || '').replace(/\s/g, ''));
+    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  }
+
+  function ghFehler(status, text) { const e = new Error(text || 'HTTP ' + status); e.status = status; return e; }
+
+  async function gh(pfad, opt = {}) {
+    let r;
+    try {
+      r = await fetch(ZQ.api + pfad, {
+        method: opt.method || 'GET',
+        cache: 'no-store',
+        headers: Object.assign({ Authorization: 'Bearer ' + ghSchluessel, Accept: 'application/vnd.github+json' },
+          opt.body ? { 'Content-Type': 'application/json' } : {}, opt.headers || {}),
+        body: opt.body ? JSON.stringify(opt.body) : undefined
+      });
+    } catch (e) { throw ghFehler(0, 'offline'); }
+    if (opt.erlaubt404 && r.status === 404) return null;
+    if (!r.ok) throw ghFehler(r.status);
+    return r.json();
+  }
+
+  function ghFehlerText(e) {
+    const s = e && e.status;
+    if (s === 0) return 'Keine Verbindung zu GitHub. Prüf das Internet und versuch es noch einmal.';
+    if (s === 401) return 'GitHub kennt diesen Zugangsschlüssel nicht oder er ist abgelaufen. Melde dich mit einem neuen an.';
+    if (s === 403) return 'Mit diesem Zugangsschlüssel darfst du die zentralen Sponsoren nicht ändern. Er braucht Schreibrecht für „Contents“ im Repo ' + ZQ.repo + '.';
+    if (s === 404) return 'Das Repo ' + ZQ.repo + ' gibt es nicht, oder der Zugangsschlüssel hat keinen Zugriff darauf.';
+    if (s === 409 || s === 422) return 'Gleichzeitig hat jemand anderes veröffentlicht. Versuch es in ein paar Sekunden noch einmal.';
+    return 'GitHub hat die Änderung nicht angenommen (Fehler ' + s + '). Versuch es später noch einmal.';
+  }
+
+  async function ghDateiInfo(pfad) {
+    return gh('/contents/' + pfad + '?ref=' + ZQ.zweig, { erlaubt404: true, headers: { Accept: 'application/vnd.github.object+json' } });
+  }
+
+  async function ghDateiSchreiben(pfad, text, sha, nachricht) {
+    const body = { message: nachricht, content: b64(text), branch: ZQ.zweig };
+    if (sha) body.sha = sha;
+    return gh('/contents/' + pfad, { method: 'PUT', body });
+  }
+
+  function anmeldenZeigen(auf) {
+    $('zt-anmelden').hidden = !auf;
+    $('zt-knoepfe').hidden = auf || !!entwurf;
+    if (auf) { $('zt-token').value = ''; $('zt-token').focus(); }
+  }
+
+  function bearbeitenStarten() {
+    const basis = zentral || { version: 1, geaendert: 0, sponsoren: Object.assign(structuredClone(daten.sponsoren), { befehl: null }) };
+    entwurf = structuredClone(basis);
+    entwurf.sponsoren.befehl = null;
+    entwurfBasis = zentral ? zentral.geaendert : 0;
+    entwurfOffen = !zentral;   // aus der eigenen Liste übernommen: gleich veröffentlichbar
+    spAnsicht = 'zentral';
+    offen.clear();
+    spAllesAnzeigen();
+    toast(zentral ? 'Du kannst die zentralen Sponsoren jetzt bearbeiten.' : 'Deine bisherige Liste ist als Entwurf übernommen. Veröffentliche sie, dann gilt sie für alle Streamer.');
+  }
+
+  $('zt-bearbeiten').addEventListener('click', () => {
+    if (ghSchluessel) bearbeitenStarten();
+    else anmeldenZeigen(true);
+  });
+  $('zt-anmelden-abbrechen').addEventListener('click', () => anmeldenZeigen(false));
+  $('zt-token').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('zt-anmelden-los').click(); });
+  $('zt-anmelden-los').addEventListener('click', async () => {
+    const wert = $('zt-token').value.trim();
+    if (!wert) { toast('Füg zuerst deinen Zugangsschlüssel ein.'); return; }
+    const knopf = $('zt-anmelden-los');
+    knopf.disabled = true;
+    const vorher = ghSchluessel;
+    ghSchluessel = wert;
+    try {
+      const repo = await gh('');
+      if (repo && repo.permissions && repo.permissions.push === false) throw ghFehler(403);
+      await idbSchreiben('github-schluessel', wert);
+      $('zt-token').value = '';
+      anmeldenZeigen(false);
+      bearbeitenStarten();
+    } catch (e) {
+      ghSchluessel = vorher;
+      toast(ghFehlerText(e));
+    } finally {
+      knopf.disabled = false;
+      zentralAnzeigen();
+    }
+  });
+  $('zt-abmelden').addEventListener('click', async () => {
+    ghSchluessel = null;
+    try { await idbSchreiben('github-schluessel', null); } catch (e) { /* egal */ }
+    zentralAnzeigen();
+    toast('Du bist abgemeldet. Der Zugangsschlüssel ist aus diesem Browser gelöscht.');
+  });
+
+  function entwurfVerwerfen() {
+    entwurf = null;
+    entwurfOffen = false;
+    offen.clear();
+    spAllesAnzeigen();
+  }
+  $('zt-verwerfen').addEventListener('click', () => {
+    if (!entwurfOffen) { entwurfVerwerfen(); return; }
+    const alt = { entwurf, entwurfBasis };
+    entwurfVerwerfen();
+    toast('Deine Änderungen sind verworfen.', 'Rückgängig', () => {
+      entwurf = alt.entwurf; entwurfBasis = alt.entwurfBasis; entwurfOffen = true; spAnsicht = 'zentral';
+      spAllesAnzeigen();
+    });
+  });
+
+  async function veroeffentlichen(trotzdem) {
+    if (!entwurf || veroeffentlichtGerade) return;
+    if (!ghSchluessel) { anmeldenZeigen(true); return; }
+    veroeffentlichtGerade = true;
+    zentralAnzeigen();
+    try {
+      const standInfo = await ghDateiInfo(ZQ.stand);
+      let standJetzt = 0;
+      if (standInfo) { try { standJetzt = Number(JSON.parse(ausB64(standInfo.content)).geaendert) || 0; } catch (e) { standJetzt = 0; } }
+      if (standJetzt > entwurfBasis && !trotzdem) {
+        veroeffentlichtGerade = false;
+        zentralAnzeigen();
+        toast('Seit du angefangen hast, hat jemand anderes die zentralen Sponsoren geändert. Veröffentlichst du jetzt, ersetzt deine Fassung diese Änderungen.',
+          'Trotzdem veröffentlichen', () => veroeffentlichen(true));
+        return;
+      }
+      const neu = poZentralPruefen(Object.assign({}, entwurf, { geaendert: Math.max(Date.now(), standJetzt + 1) }));
+      const datInfo = await ghDateiInfo(ZQ.datei);
+      await ghDateiSchreiben(ZQ.datei, JSON.stringify(neu), datInfo && datInfo.sha, 'Sponsoren geändert');
+      await ghDateiSchreiben(ZQ.stand, JSON.stringify({ geaendert: neu.geaendert }) + '\n', standInfo && standInfo.sha, 'Stand der Sponsoren');
+      zentral = neu;
+      zentralVonGithub = true;
+      entwurf = null;
+      entwurfOffen = false;
+      veroeffentlichtGerade = false;
+      offen.clear();
+      await kopieSchreiben();
+      spAllesAnzeigen();
+      toast('Veröffentlicht. In ein bis zwei Minuten sehen es alle Streamer.');
+    } catch (e) {
+      veroeffentlichtGerade = false;
+      if (!e || e.status === undefined) console.warn('Veröffentlichen fehlgeschlagen', e);
+      if (e && e.status === 401) { ghSchluessel = null; idbSchreiben('github-schluessel', null).catch(() => {}); }
+      zentralAnzeigen();
+      toast(ghFehlerText(e));
+    }
+  }
+  $('zt-veroeffentlichen').addEventListener('click', () => veroeffentlichen(false));
 
   /* ---------------- Facecam ---------------- */
   function facecamAnzeigen() {
@@ -2218,7 +2523,7 @@ poStart(() => {
   }
 
   addEventListener('beforeunload', (e) => {
-    if (zustand === 'download' && ungespeichert) { e.preventDefault(); e.returnValue = ''; }
+    if ((zustand === 'download' && ungespeichert) || entwurfOffen) { e.preventDefault(); e.returnValue = ''; }
   });
 
   async function start() {
@@ -2231,9 +2536,12 @@ poStart(() => {
     } else if (ausDatei) {
       daten = ausDatei;
     }
+    try { ghSchluessel = (await idbLesen('github-schluessel')) || null; } catch (e) { ghSchluessel = null; }
     panelOberflaecheBauen();
     personenOberflaecheBauen();
     allesAnzeigen();
+    zentralAnzeigen();
+    poZentralBeobachten(zentralErhalten);
     tabZeigen(location.hash.slice(1));
     statusZeigen();
     setInterval(planAnzeigen, 1000);

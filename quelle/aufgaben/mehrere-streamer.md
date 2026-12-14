@@ -2,7 +2,9 @@
 
 Stand 14. Dezember 2026, Ausgangsversion 3.0.0. Übergabe an Claude Code.
 
-**Stand der Umsetzung (14. Dezember 2026):** Der Nutzer hat geklärt: Jeder Streamer streamt an seinem eigenen PC. Der Fehler mit zwei Ordnern ist in 3.0.1 behoben (Schlüssel `daten|<Ordnerpfad>|daten.js` und `ordner|<Ordnerpfad>`, `test_trennung.py` ohne `xfail`). Ein alter `ordner`-Eintrag wird nur übernommen, wenn Ordnername und Stand der `daten.js` passen. Die Streamer-Verwaltung in einem Ordner ist nicht gebaut; offen ist, ob der Nutzer sie trotzdem will. Regeln für Code, Build und Veröffentlichung stehen in [`CLAUDE.md`](../../CLAUDE.md).
+**Stand der Umsetzung (14. Dezember 2026):** Der Nutzer hat geklärt: Jeder Streamer streamt an seinem eigenen PC. Der Fehler mit zwei Ordnern ist in 3.0.1 behoben (Schlüssel `daten|<Ordnerpfad>|daten.js` und `ordner|<Ordnerpfad>`, `test_trennung.py` ohne `xfail`). Ein alter `ordner`-Eintrag wird nur übernommen, wenn Ordnername und Stand der `daten.js` passen. Die Streamer-Verwaltung in einem Ordner ist nicht gebaut; offen ist, ob der Nutzer sie trotzdem will.
+
+**Geändert am 14. Dezember 2026:** Für die Sponsoren-Einblendung will der Nutzer doch eine zentrale Steuerung: Berechtigte schalten die Sponsoren für alle, Streamer dürfen nur „Jetzt zeigen“. Panels bleiben pro Streamer. Umgesetzt in 3.1.0 ohne Server über ein eigenes Daten-Repo, siehe „Zentrale Sponsoren“ in `CLAUDE.md`. Für alles andere gilt weiter: keine zentrale Steuerung. Regeln für Code, Build und Veröffentlichung stehen in [`CLAUDE.md`](../../CLAUDE.md).
 
 Diese Fassung ersetzt die vom 13. Dezember (Online-Steuerung mit Supabase und GitHub Pages). Die ist verworfen.
 

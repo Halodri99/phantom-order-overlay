@@ -26,6 +26,7 @@ teile = json.loads(lesen(ASSETS, 'logo_parts.json'))
 fontface = lesen(ASSETS, 'fontface.css')
 gemeinsam = lesen(SRC, 'gemeinsam.js')
 lader = lesen(SRC, 'lader.js')
+zentral = lesen(SRC, 'zentral.js')
 
 
 def vb(box, rand):
@@ -36,6 +37,7 @@ def vb(box, rand):
 ERSETZEN = {
     '/*@FONTFACE@*/': fontface,
     '/*@GEMEINSAM@*/': gemeinsam,
+    '/*@ZENTRAL@*/': zentral,
     '@@EMBLEM_VIEWBOX@@': vb(teile['emblem_box'], 20),
     '@@WORD_VIEWBOX@@': vb(teile['word_box'], 10),
     '@@EMBLEM_BODY@@': teile['emblem_body'],
@@ -90,6 +92,9 @@ Was im Ordner liegt
                    Das Hochkant-Panel mit bis zu drei Personen erstellst du in der Steuerung.
 - daten.js         Deine Einstellungen, Sponsoren und Fotos. Die Steuerung legt diese Datei an.
                    Sie bleibt immer auf deinem PC und wird von Updates nie angefasst.
+- sponsoren-zentral.js  Kopie der zentralen Sponsoren für den Fall, dass das Internet fehlt.
+                   Die Steuerung legt sie an. Die Sponsoren im Stream kommen für alle Streamer
+                   zentral von GitHub, mit "Jetzt zeigen" blendest du einen sofort ein.
 
 Automatische Updates
 Neue Versionen kommen von GitHub (github.com/Halodri99/phantom-order-overlay):
@@ -124,7 +129,7 @@ for wurzel, ordner, namen in os.walk(AUS):
     ordner.sort()
     for n in sorted(namen):
         pfad = os.path.relpath(os.path.join(wurzel, n), AUS).replace(os.sep, '/')
-        if pfad in ('daten.js', 'dateien.json') or n.startswith('.'):
+        if pfad in ('daten.js', 'dateien.json', 'sponsoren-zentral.js') or n.startswith('.'):
             continue
         dateien.append(pfad)
 with open(os.path.join(AUS, 'dateien.json'), 'w', encoding='utf-8', newline='\n') as f:

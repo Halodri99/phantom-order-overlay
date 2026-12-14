@@ -38,6 +38,17 @@ Die Quellen liegen in `quelle/`. Wie man baut, testet und eine neue Version ver�
 
 Weiterentwickelt wird mit Claude Code: Es liest [`CLAUDE.md`](CLAUDE.md) beim Start selbst. Die nächste Aufgabe, mehrere Streamer getrennt voneinander, steht in [`quelle/aufgaben/mehrere-streamer.md`](quelle/aufgaben/mehrere-streamer.md).
 
+## Zentrale Sponsoren
+
+Ab Version 3.1.0 laufen die Sponsoren in der Einblendung bei allen Streamern gleich. Liste, Reihenfolge, Takt und An/Aus kommen aus dem eigenen Repo [`Halodri99/phantom-order-sponsoren`](https://github.com/Halodri99/phantom-order-sponsoren). Darin liegen nur Daten (`sponsoren.json`, `stand.json`), kein Code.
+
+- **Streamer** sehen die zentrale Liste in der Steuerung und können mit „Jetzt zeigen“ einen Sponsor sofort in ihrem Stream einblenden. Ändern können sie die Liste nicht. Die Logos für ihre eigenen Twitch-Panels und das Hochkant-Panel pflegen sie weiter selbst („Logos für meine Panels“).
+- **Berechtigte** klicken in der Steuerung auf „Zentral bearbeiten“, melden sich einmal mit einem GitHub-Zugangsschlüssel an, ändern die Liste und klicken auf „Für alle veröffentlichen“. Nach ein bis zwei Minuten ist die neue Liste bei allen Streamern.
+- Berechtigt ist, wer Schreibrechte am Sponsoren-Repo hat. Das gibt keinen Zugriff auf den Code des Overlays.
+- Ohne Internet zeigt die Einblendung den zuletzt geladenen Stand (`sponsoren-zentral.js` im Overlay-Ordner, legt die Steuerung an). Gibt es noch keine zentrale Liste, läuft wie bisher die eigene Liste.
+
+Zugangsschlüssel anlegen (für Berechtigte): Auf GitHub unter Settings → Developer settings → Personal access tokens → Fine-grained tokens einen neuen Schlüssel erstellen. „Repository access“: nur `Halodri99/phantom-order-sponsoren`. „Permissions“: Contents auf „Read and write“. Den Schlüssel nur in die Steuerung einfügen, nirgends sonst ablegen.
+
 ## Mehrere Streamer
 
 Jeder Streamer streamt an seinem eigenen PC und hat dort seinen eigenen Overlay-Ordner mit eigener Steuerung und eigener `daten.js`. Facecam, Sponsoren, Screens und Hochkant-Panel sind damit pro Streamer getrennt. Updates kommen auf jedem PC von selbst.

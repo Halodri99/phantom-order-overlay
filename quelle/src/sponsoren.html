@@ -107,6 +107,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 
 <script>
 /*@GEMEINSAM@*/
+/*@ZENTRAL@*/
 poStart(() => {
   'use strict';
   const B = 640, H = 200;
@@ -314,11 +315,18 @@ poStart(() => {
     }
   });
 
-  PO.start((d) => {
-    D = norm(d);
+  // Liste, Takt und An/Aus kommen aus den zentralen Sponsoren, sobald es sie gibt.
+  // Aus der eigenen daten.js zählt dann nur noch „Jetzt zeigen“ (befehl) des Streamers.
+  let lokal = null, zentral = null;
+  function uebernehmen() {
+    const eigene = (lokal && lokal.sponsoren) || {};
+    const sp = zentral ? Object.assign({}, zentral.sponsoren, { befehl: eigene.befehl || null }) : eigene;
+    D = norm({ sponsoren: sp });
     ueberschrift.textContent = String(D.ueberschrift || '').trim() || 'Sponsoren';
     bilderPflegen();
-  });
+  }
+  PO.start((d) => { lokal = d; uebernehmen(); });
+  if (!PO.vorschau) poZentralBeobachten((d) => { zentral = d; uebernehmen(); });
 
   document.fonts.ready.then(() => requestAnimationFrame(tick));
 });
